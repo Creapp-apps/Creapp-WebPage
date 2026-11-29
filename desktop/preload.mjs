@@ -1,8 +1,18 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { clipboard, contextBridge, ipcRenderer, webUtils } from 'electron';
+
+// Versión de la API del preload. SUBIR este número cada vez que cambie la superficie de
+// `creappTerm`/`creapp` (p. ej. se sumó drag&drop, clipboard, etc.). El renderer lo compara
+// contra EXPECTED_PRELOAD_API: si el preload en memoria quedó viejo (el background mode NO lo
+// recarga al reabrir la ventana, solo al quit total), EmbeddedTerminal muestra un aviso y
+// ofrece reiniciar en 1 clic, en vez de romperse en silencio (drag&drop/paste muertos).
+const PRELOAD_API_VERSION = 3;
 
 contextBridge.exposeInMainWorld('creapp', {
   runPreflight: () => ipcRenderer.invoke('preflight:run'),
   proceed: () => ipcRenderer.send('app:proceed'),
+  apiVersion: PRELOAD_API_VERSION,
+  // Reinicio limpio: recarga main + preload + renderer (única forma de refrescar el preload).
+  restartApp: () => ipcRenderer.invoke('app:restart'),
 });
 
 // Bridge de toast + conectividad (overlay autocontenido del desktop).
@@ -49,6 +59,14 @@ contextBridge.exposeInMainWorld('creappTerm', {
     dropSubscribers.add(cb);
     return () => dropSubscribers.delete(cb);
   },
+  // Clipboard nativo para pegar/copiar en la terminal. Con el Kitty keyboard protocol activo,
+  // Cmd/Ctrl+V se reporta como evento de tecla (super+v) y NO dispara el paste del navegador,
+  // así que el componente lo intercepta y escribe esto al PTY. readText/writeText de Electron
+  // son fiables en el preload (no dependen de permisos de navigator.clipboard).
+  readClipboard: () => clipboard.readText(),
+  writeClipboard: (text) => clipboard.writeText(typeof text === 'string' ? text : ''),
+  // Versión de la API (ver PRELOAD_API_VERSION). El componente la lee para detectar preload viejo.
+  apiVersion: PRELOAD_API_VERSION,
 });
 
 const dropSubscribers = new Set();
