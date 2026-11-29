@@ -31,7 +31,15 @@ export function mapLaunchPieces(
       type: job?.type ?? null,
       // La portada ya viaja en scheduled_posts.cover_r2_url (subida a R2 para publicar);
       // es la fuente directa. content_assets queda de respaldo por si faltara.
-      coverUrl: p.cover_r2_url ?? (job ? cover.get(job.id) ?? null : null),
+      // Blindaje thumbnail: los carruseles NO generan cover_r2_url propio (sus láminas
+      // SON el contenido), así que si no hay portada se cae a la primera lámina (imagen
+      // válida) en vez de mostrar un ícono de imagen rota. Reels/historias quedan en null
+      // y LaunchRow usa el frame del video.
+      coverUrl:
+        (p.cover_r2_url ?? (job ? cover.get(job.id) ?? null : null)) ??
+        ((p.platform ?? '').includes('carousel') && Array.isArray(p.media_r2_urls)
+          ? p.media_r2_urls[0] ?? null
+          : null),
       status: p.status,
       scheduledAt: p.scheduled_at ?? null,
       updatedAt: p.updated_at,
