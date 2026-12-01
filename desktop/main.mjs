@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, shell, Notification, Tray, Menu, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, Notification, Tray, Menu, nativeImage, dialog } from 'electron';
 import http from 'node:http';
 import fsp from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './src/config.mjs';
 import { runPreflight } from './src/preflight.mjs';
@@ -99,14 +100,61 @@ function showWebNotification(payload) {
   } catch { /* notificación best-effort */ }
 }
 
-const preloadPath = fileURLToPath(new URL('./preload.mjs', import.meta.url));
+const bundledPreload = fileURLToPath(new URL('./preload.mjs', import.meta.url));
+
+// Preload desde la FUENTE si el repo está presente. Clave del blindaje: la .app empaquetada
+// congela su preload en el asar, pero el renderer se RECONSTRUYE en vivo desde la fuente
+// (buildWebUi). Si el preload sale del asar viejo y el renderer de la fuente nueva, se desfasan
+// (drag&drop/paste muertos). Cargando el preload de la MISMA fuente quedan siempre en lockstep.
+// El preload no tiene deps nativas (solo 'electron'), así que cargarlo de fuente es seguro (sin
+// el problema de ABI de node-pty, que sí sigue saliendo del asar.unpacked vía el main).
+// Fallback al bundleado si no hay fuente (instalación standalone sin el repo).
+function resolvePreloadPath() {
+  try {
+    const { creappPath } = loadConfig();
+    if (creappPath) {
+      const srcPreload = path.join(creappPath, 'desktop', 'preload.mjs');
+      if (fs.existsSync(srcPreload)) return srcPreload;
+    }
+  } catch { /* usa el bundleado */ }
+  return bundledPreload;
+}
+
+// Versión de la API del main (handlers IPC). SUBIR cuando se agregue/cambie un handler que el
+// preload o el renderer necesiten. El main vive CONGELADO en el asar (a diferencia del preload,
+// que ya se carga de fuente). Si la fuente tiene una versión mayor, la .app quedó vieja y hay
+// que re-empaquetar. Este guard lo avisa; drag&drop/paste no dependen de esto (son preload puro).
+const MAIN_API_VERSION = 1;
+
+// Aviso no bloqueante si el main empaquetado quedó detrás del main fuente (handler IPC nuevo
+// que el asar viejo no tiene). Lee la versión de la fuente y la compara con la propia.
+function warnIfMainStale() {
+  try {
+    const { creappPath } = loadConfig();
+    if (!creappPath) return;
+    const srcMain = path.join(creappPath, 'desktop', 'main.mjs');
+    if (!fs.existsSync(srcMain)) return;
+    const m = fs.readFileSync(srcMain, 'utf8').match(/MAIN_API_VERSION\s*=\s*(\d+)/);
+    const srcVer = m ? Number(m[1]) : 0;
+    if (srcVer > MAIN_API_VERSION) {
+      dialog.showMessageBox({
+        type: 'warning',
+        title: 'CreAPP Suite desactualizada',
+        message: 'El paquete de la app (.app) quedó viejo respecto al código fuente.',
+        detail: 'Cerrá la app y re-empaquetá para tomar los cambios del main:\n\n  cd desktop && npm run dist\n\nEl preload ya se carga de la fuente, así que arrastrar carpetas y pegar siguen funcionando.',
+        buttons: ['Entendido'],
+        defaultId: 0,
+      }).catch(() => {});
+    }
+  } catch { /* best-effort */ }
+}
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
     webPreferences: {
-      preload: preloadPath,
+      preload: resolvePreloadPath(),
       contextIsolation: true,
       nodeIntegration: false,
       // sandbox:false: el preload es ESM (.mjs) y un renderer sandboxed no puede cargar preloads ESM.
@@ -275,6 +323,16 @@ ipcMain.handle('term:start', async (_e, { cols, rows } = {}) => {
 ipcMain.on('term:write', (_e, data) => { ptyTerm?.write(data); });
 ipcMain.on('term:resize', (_e, { cols, rows } = {}) => { if (cols && rows) ptyTerm?.resize(cols, rows); });
 ipcMain.on('term:dispose', () => { ptyTerm?.dispose(); ptyTerm = null; });
+
+// Reinicio limpio pedido desde el renderer (EmbeddedTerminal detecta un preload viejo).
+// Recargar el preload es la ÚNICA forma de refrescar drag&drop / clipboard: el background
+// mode no lo recarga al reabrir la ventana, solo al quit total. quitConfirmed=true saltea el
+// modal de confirmación; app.quit() dispara before-quit (mata PTY/motor) y relaunch re-arranca.
+ipcMain.handle('app:restart', () => {
+  quitConfirmed = true;
+  app.relaunch();
+  app.quit();
+});
 
 let monitor = null;
 function startConnectivity() {
@@ -449,6 +507,7 @@ app.on('before-quit', (e) => {
 
 app.whenReady().then(() => {
   createWindow();
+  warnIfMainStale();
   // Tray en la barra de menú: refleja el estado del motor (texto en macOS vía setTitle).
   try {
     // Ícono visible en la barra de menú (el logo de la suite). setTitle (jobsActiveWatch)

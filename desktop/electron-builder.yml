@@ -16,3 +16,13 @@ mac:
   target: dir
   identity: null
   icon: build/icon.png
+  # Micrófono para el push-to-talk de `/voice` de Claude Code (corre como hijo del PTY,
+  # macOS atribuye el acceso a esta app). La usage-string va al Info.plist del .app y es
+  # lo que hace que macOS PIDA permiso en vez de matar el proceso al tocar el mic. Funciona
+  # ya con build sin firmar (target: dir, identity: null).
+  extendInfo:
+    NSMicrophoneUsageDescription: "CreAPP Suite usa el micrófono para dictar instrucciones por voz a Claude Code en la terminal (mantené la barra espaciadora para grabar)."
+  # Entitlements: SOLO se aplican cuando se firma con una identity real + hardenedRuntime.
+  # Con identity: null se ignoran (no rompe). Listos para cuando se firme el .app.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
