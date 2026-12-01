@@ -17,6 +17,8 @@ const PortalActivate: React.FC = () => {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => { document.title = 'CreAPP · Activar acceso'; }, []);
+
   useEffect(() => {
     let alive = true;
     let tokenPresent = false;

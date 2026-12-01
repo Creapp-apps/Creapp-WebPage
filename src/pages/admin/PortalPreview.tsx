@@ -30,6 +30,12 @@ const PortalPreview: React.FC = () => {
   const pieces = useMemo(() => orderReview(preview?.campaign.pieces ?? []), [preview]);
   const { style: themeStyle, dataTheme } = usePortalTheme(preview ? preview.campaign : null);
 
+  // Título congruente (preview admin "Ver como cliente").
+  useEffect(() => {
+    const client = preview?.campaign.client.name?.trim();
+    document.title = ['CreAPP', client || 'Portal de cliente', 'Vista previa'].join(' · ');
+  }, [preview]);
+
   useEffect(() => { setIdx(firstPendingIndex(pieces)); }, [preview?.campaign.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const banner = (

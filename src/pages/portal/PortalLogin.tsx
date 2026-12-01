@@ -19,6 +19,8 @@ const PortalLogin: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [forgot, setForgot] = useState(false);
 
+  useEffect(() => { document.title = 'CreAPP · Portal de cliente'; }, []);
+
   // Prefill desde datos recordados.
   useEffect(() => {
     try {

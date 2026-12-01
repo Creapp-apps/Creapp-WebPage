@@ -82,6 +82,22 @@ const PortalView: React.FC = () => {
     return () => unsub();
   }, [campaign?.id, live, refreshInbox]); // eslint-disable-line react-hooks/exhaustive-deps
   const { style: themeStyle, dataTheme } = usePortalTheme(campaign);
+
+  // Título de la pestaña congruente con lo que se navega (antes quedaba fijo "CreAPP · IT Solutions").
+  useEffect(() => {
+    const SECTION_LABEL: Record<PortalSection, string> = {
+      campania: 'Campaña',
+      revision: 'Revisión',
+      calendario: 'Calendario',
+      piezas: 'Mis Piezas',
+      bandeja: 'Bandeja de entrada',
+      insights: 'Insights',
+    };
+    const client = campaign?.client.name?.trim();
+    const parts = ['CreAPP', client || 'Portal de cliente', SECTION_LABEL[active]];
+    document.title = parts.filter(Boolean).join(' · ');
+  }, [campaign, active]);
+
   const accent = useMemo(() => {
     if (!campaign) return null;
     const t = themeFor(campaign.aesthetic, campaign.client.brandColors?.primary ?? null);
