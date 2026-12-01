@@ -27,6 +27,7 @@ import { getLeads, subscribeLeads, Lead } from '@/lib/pipelineService';
 import AdminLayout, { AdminTab } from '@/components/admin/AdminLayout';
 import DashboardTab from '@/components/admin/DashboardTab';
 import PipelineTab from '@/components/admin/PipelineTab';
+import TasksTab from '@/components/admin/TasksTab';
 import ScraperTab from '@/components/admin/ScraperTab';
 import ContractsTab from '@/components/admin/ContractsTab';
 import ProjectsTab from '@/components/admin/ProjectsTab';
@@ -188,6 +189,9 @@ const AdminPanel: React.FC = () => {
           onNavigateToPipeline={() => handleTabChange('pipeline')}
         />
       )}
+
+      {/* TAREAS: tablero de post-its compartido */}
+      {activeTab === 'tasks' && <TasksTab />}
 
       {/* 3. PIPELINE KANBAN VIEW */}
       {activeTab === 'pipeline' && (

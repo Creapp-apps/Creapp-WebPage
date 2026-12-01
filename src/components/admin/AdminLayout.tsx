@@ -35,6 +35,7 @@ import {
   Megaphone,
   Rocket,
   Terminal,
+  StickyNote,
 } from 'lucide-react';
 import creappLogoOfficial from '@/assets/CREAPP LOGO VECTOR.png';
 import { useAuth } from '@/context/AuthContext';
@@ -48,6 +49,7 @@ export type AdminTab =
   | 'dashboard'
   | 'scraper'
   | 'pipeline'
+  | 'tasks'
   | 'proposals'
   | 'contracts'
   | 'projects'
@@ -160,6 +162,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           icon: LayoutDashboard,
           badge: 'Live',
           badgeColor: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        },
+        {
+          id: 'tasks',
+          label: 'Tareas',
+          icon: StickyNote,
+          badge: 'Equipo',
+          badgeColor: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
         },
       ],
     },

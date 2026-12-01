@@ -31,6 +31,13 @@
   "categories": ["business", "productivity", "utilities"],
   "shortcuts": [
     {
+      "name": "Nueva tarea",
+      "short_name": "Tareas",
+      "description": "Anotar una tarea en el tablero del equipo",
+      "url": "/admin?tab=tasks",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
       "name": "Pipeline Comercial",
       "short_name": "CRM",
       "description": "Ver embudo comercial de leads",
