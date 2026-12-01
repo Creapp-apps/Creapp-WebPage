@@ -14,7 +14,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
-  KeyRound,
+  type LucideIcon,
   Target,
   Send,
   Award,
@@ -24,6 +24,7 @@ import { Lead, STAGE_CONFIG } from '@/lib/pipelineService';
 import { AdminTab } from './AdminLayout';
 import { getFinancialMetrics, subscribeFinance, FinancialMetrics, EMPTY_FINANCIAL_METRICS } from '@/lib/financeService';
 import { useAuth } from '@/context/AuthContext';
+import AgencyTodayPanel from './dashboard/AgencyTodayPanel';
 
 interface DashboardTabProps {
   proposals: Proposal[];
@@ -58,7 +59,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const activeSaaSMRR = financeMetrics.totalMRR;
 
   const qualifiedLeads = leads.filter((l) => l.stage === 'prospect' || l.stage === 'contacted').length;
-  const inProductionLead = leads.find((l) => l.stage === 'in_production');
   const avgTicket = leads.length > 0 ? Math.round(totalPipelineValue / leads.length) : 0;
 
   // Métricas específicas de gestión comercial para Vendedores
@@ -141,7 +141,57 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     },
   ];
 
-  const kpis = isAdmin ? adminKpis : sellerKpis;
+  const kpis = sellerKpis;
+
+  // Admin: tablero "Hoy" (semáforo por cliente) + franja chica de ventas + accesos.
+  // Vendedores: se mantiene el panel comercial de abajo, sin cambios.
+  if (isAdmin) {
+    const quickLinks: Array<{ label: string; icon: LucideIcon; onClick: () => void }> = [
+      { label: 'Lanzamientos', icon: Send, onClick: () => onNavigateTab('launches') },
+      { label: 'Campañas', icon: Layers, onClick: () => onNavigateTab('content_campaigns') },
+      { label: 'Pipeline CRM', icon: Kanban, onClick: () => onNavigateTab('pipeline') },
+      { label: 'Nueva propuesta', icon: FileSpreadsheet, onClick: onCreateProposal },
+      { label: 'Scraper B2B', icon: Radar, onClick: () => onNavigateTab('scraper') },
+      { label: 'Contratos', icon: FileCheck2, onClick: () => onNavigateTab('contracts') },
+    ];
+    return (
+      <div className="space-y-5 sm:space-y-7 animate-fadeIn">
+        <AgencyTodayPanel onNavigateTab={onNavigateTab} />
+
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-xs font-mono uppercase tracking-wide text-zinc-500">Ventas y finanzas</h2>
+            <button onClick={() => onNavigateTab('pipeline')} className="text-xs text-purple-400 hover:text-purple-300 flex items-center gap-1 font-medium">
+              <span>Pipeline</span><ArrowUpRight size={14} />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {adminKpis.map((kpi) => {
+              const Icon = kpi.icon;
+              return (
+                <div key={kpi.title} className="px-3.5 py-3 rounded-xl bg-[#0e0e12]/80 border border-white/5 flex items-center gap-3">
+                  <div className="p-1.5 rounded-lg bg-black/40 border border-white/5 text-purple-300 shrink-0"><Icon size={14} /></div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-zinc-500 truncate">{kpi.title}</div>
+                    <div className="text-sm font-bold text-white truncate">{kpi.value}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {quickLinks.map(({ label, icon: Icon, onClick }) => (
+            <button key={label} onClick={onClick}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-zinc-200 border border-white/10 transition-colors">
+              <Icon size={14} className="text-purple-400" />{label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 sm:space-y-8 animate-fadeIn">
@@ -153,15 +203,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           <div className="space-y-1.5 sm:space-y-2 max-w-xl">
             <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-purple-500/10 border border-purple-500/30 text-purple-300 text-[11px] sm:text-xs font-mono">
               <Sparkles size={12} className="shrink-0" />
-              <span className="truncate">{isAdmin ? 'CreApp Operational OS • Fintech & Software' : 'CreApp Sales OS • Hub Comercial'}</span>
+              <span className="truncate">CreApp Sales OS • Hub Comercial</span>
             </div>
             <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-              {isAdmin ? 'Centro de Operaciones y Ventas' : 'Panel de Ventas y Prospección'}
+              Panel de Ventas y Prospección
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed line-clamp-2 sm:line-clamp-none">
-              {isAdmin
-                ? 'Monitorea el ciclo completo: prospección de leads B2B con IA, propuestas interactivas de video, contratos con SLA y desarrollo en producción.'
-                : 'Monitorea tu cartera de prospectos, gestiona contactos activos y potencia el cierre de ventas y propuestas comerciales.'}
+              {'Monitorea tu cartera de prospectos, gestiona contactos activos y potencia el cierre de ventas y propuestas comerciales.'}
             </p>
           </div>
 
@@ -283,9 +331,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           <div>
             <h3 className="text-sm font-semibold text-white mb-1">Accesos Rápidos</h3>
             <p className="text-xs text-zinc-400 mb-3 sm:mb-4">
-              {isAdmin
-                ? 'Acciones directas para operaciones y ventas'
-                : 'Herramientas de prospección y gestión'}
+              {'Herramientas de prospección y gestión'}
             </p>
 
             <div className="space-y-2">
@@ -337,56 +383,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <ArrowUpRight size={14} className="text-zinc-500 group-hover:text-emerald-400 shrink-0 ml-1" />
               </button>
 
-              {isAdmin && (
-                <>
-                  <button
-                    onClick={() => onNavigateTab('contracts')}
-                    className="w-full flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all group"
-                  >
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 group-hover:scale-105 transition-transform shrink-0">
-                        <FileCheck2 size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-white truncate">Plantillas de Contrato & SLA</div>
-                        <div className="text-[10px] text-zinc-400 truncate">SaaS y proyectos custom</div>
-                      </div>
-                    </div>
-                    <ArrowUpRight size={14} className="text-zinc-500 group-hover:text-amber-400 shrink-0 ml-1" />
-                  </button>
-
-                  <button
-                    onClick={() => onNavigateTab('projects')}
-                    className="w-full flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all group"
-                  >
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 group-hover:scale-105 transition-transform shrink-0">
-                        <KeyRound size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-white truncate">Credenciales & Proyectos</div>
-                        <div className="text-[10px] text-zinc-400 truncate">Vault de accesos y repositorios</div>
-                      </div>
-                    </div>
-                    <ArrowUpRight size={14} className="text-zinc-500 group-hover:text-indigo-400 shrink-0 ml-1" />
-                  </button>
-                </>
-              )}
             </div>
           </div>
 
           <div className="p-3 bg-purple-950/20 rounded-xl border border-purple-500/20 flex items-center gap-3 text-xs">
             <Clock size={16} className="text-purple-400 shrink-0" />
             <span className="text-zinc-300 text-[11px] sm:text-xs">
-              {isAdmin ? (
-                inProductionLead ? (
-                  <>
-                    En producción activa: <strong className="text-white">{inProductionLead.company}</strong>
-                  </>
-                ) : (
-                  <>Pipeline operacional listo: Sin entregas pendientes.</>
-                )
-              ) : inPlayCount > 0 ? (
+              {inPlayCount > 0 ? (
                 <>
                   Foco activo: <strong className="text-white">{inPlayCount} cuentas</strong> en propuesta o negociación.
                 </>
