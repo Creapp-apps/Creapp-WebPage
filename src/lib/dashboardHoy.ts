@@ -1,7 +1,7 @@
 import type { LaunchPiece } from './launchesTypes';
 import type { TrackerClient } from './contentTrackerTypes';
 import type { CronState } from './launchesView';
-import { campaignProgress } from './contentTrackerView';
+import { campaignProgress, monthLabel } from './contentTrackerView';
 
 export type Semaforo = 'red' | 'yellow' | 'green' | 'gray';
 
@@ -17,6 +17,8 @@ export interface ClientHealth {
   logoUrl: string | null;
   semaforo: Semaforo;
   motivos: string[];
+  /** Pestaña donde vive el problema principal (null si no hay nada que revisar). */
+  focusTab: 'launches' | 'content_campaigns' | null;
   next: NextPublication | null;
   campaignTitle: string | null;
   progress: { approved: number; total: number } | null;
@@ -28,7 +30,17 @@ export const IMMINENT_H = 24;
 const NON_TERMINAL = new Set(['queued', 'containerizing', 'ready', 'publishing']);
 const ORDER: Record<Semaforo, number> = { red: 0, yellow: 1, green: 2, gray: 3 };
 const ms = (iso: string | null | undefined): number => (iso ? new Date(iso).getTime() : NaN);
-const titleOf = (p: LaunchPiece): string => p.title?.trim() || 'Pieza sin título';
+const prettyJobId = (id: string): string => id.replace(/[_-]+/g, ' ').trim();
+// Titulo: content_jobs.title > primera linea del caption > id del job legible. Nunca "sin titulo".
+const titleOf = (p: LaunchPiece): string => {
+  const t = p.title?.trim();
+  if (t) return t;
+  const cap = p.caption?.trim().split('\n')[0]?.trim();
+  if (cap) return cap.length > 60 ? `${cap.slice(0, 57)}...` : cap;
+  return prettyJobId(p.jobId) || 'Pieza';
+};
+// Las historias de IG no llevan portada ni caption de autor (tapa = frame 0, la API ignora el caption).
+const isStory = (p: LaunchPiece): boolean => p.platform === 'instagram_story' || p.type === 'story';
 
 export function buildClientHealth(input: {
   pieces: LaunchPiece[];
@@ -55,7 +67,9 @@ export function buildClientHealth(input: {
       .filter((p) => NON_TERMINAL.has(p.status) && !Number.isNaN(ms(p.scheduledAt)))
       .sort((a, b) => ms(a.scheduledAt) - ms(b.scheduledAt));
     const next = upcoming[0];
-    const campaign = tc?.campaigns.find((c) => c.status === 'active') ?? null;
+    const activeCamps = tc?.campaigns.filter((c) => c.status === 'active') ?? [];
+    // La campaña con mas piezas es la vigente (una campaña vieja de 1 pieza no tapa a la actual).
+    const campaign = [...activeCamps].sort((a, b) => b.pieces.length - a.pieces.length)[0] ?? null;
 
     const red: string[] = [];
     for (const p of ps) {
@@ -66,11 +80,13 @@ export function buildClientHealth(input: {
     if (cronBroken && hasScheduled) red.push('El cron de publicación está caído: las piezas no van a salir');
 
     const yellow: string[] = [];
+    let yellowTab: 'launches' | 'content_campaigns' = 'content_campaigns';
     if (tc && tc.counts.changes > 0) yellow.push(`${tc.counts.changes} ${tc.counts.changes === 1 ? 'pidió cambios' : 'pidieron cambios'}`);
     if (tc && tc.counts.pending > 0) yellow.push(`${tc.counts.pending} sin revisar`);
     for (const p of upcoming) {
       const hoursLeft = (ms(p.scheduledAt) - now.getTime()) / 3600000;
-      if (hoursLeft <= IMMINENT_H && (!p.coverUrl || !p.caption?.trim())) {
+      if (!isStory(p) && hoursLeft <= IMMINENT_H && (!p.coverUrl || !p.caption?.trim())) {
+        if (!yellow.length) yellowTab = 'launches';
         yellow.push(`${titleOf(p)}: sale en menos de ${IMMINENT_H} h sin ${!p.coverUrl ? 'portada' : 'caption'}`);
       }
     }
@@ -83,8 +99,9 @@ export function buildClientHealth(input: {
       logoUrl: tc?.logoUrl ?? null,
       semaforo,
       motivos: [...red, ...yellow],
+      focusTab: red.length ? 'launches' : yellow.length ? yellowTab : null,
       next: next ? { pieceTitle: titleOf(next), platform: next.platform, scheduledAt: next.scheduledAt as string } : null,
-      campaignTitle: campaign ? campaign.title : null,
+      campaignTitle: campaign ? (campaign.title?.trim() || (campaign.live ? monthLabel(campaign.month) : prettyJobId(campaign.slug))) : null,
       progress: campaign ? campaignProgress(campaign) : null,
     });
   }

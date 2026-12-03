@@ -63,6 +63,14 @@ test('publicación inminente sin portada → amarillo; lejana → no', () => {
   assert.equal(b.semaforo, 'green');
 });
 
+test('historia inminente sin portada ni caption → NO alerta (tapa = frame 0)', () => {
+  const [a] = run([piece({ scheduledAt: inH(5), coverUrl: null, caption: null, platform: 'instagram_story', type: 'story' })], [client()]);
+  assert.equal(a.semaforo, 'green');
+  assert.deepEqual(a.motivos, []);
+  const [b] = run([piece({ scheduledAt: inH(5), coverUrl: null, caption: null, platform: null, type: 'story' })], [client()]);
+  assert.equal(b.semaforo, 'green');
+});
+
 test('todo ok → verde con progreso y campaña', () => {
   const [h] = run([piece()], [client()]);
   assert.equal(h.semaforo, 'green');
