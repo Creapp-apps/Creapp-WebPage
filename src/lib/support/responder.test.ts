@@ -55,4 +55,18 @@ test('responder: casos de seguridad', async () => {
   const m = p.match(/<<<MENSAJE_CLIENTE (\w+)\n([\s\S]*?)\nFIN_MENSAJE_CLIENTE>>> \1/);
   assert.ok(m && m[2] === evil);
   assert.ok(!p.replace(m[0], '').includes(evil));
+  // (h)
+  r = await createResponder(ai('Tu Reel 3 sale mañana a las 15:00.').a).decide({ ...base, triage: triage(), tools: tools() });
+  assert.equal(r.mode, 'none');
+  // (i)
+  r = await createResponder(ai('Tu Reel 3 sale el 12 de diciembre a las 18:00.').a).decide({ ...base, triage: triage(), tools: tools() });
+  assert.equal(r.mode, 'none');
+  const iso = { ...tools(), getNextPublication: async () => ({ title: 'Reel 3', when: '2026-12-12T18:00:00Z' as any, channel: 'instagram' }) };
+  r = await createResponder(ai('Tu Reel 3 sale el 12 de diciembre a las 18:00.').a).decide({ ...base, triage: triage(), tools: iso });
+  assert.equal(r.mode, 'none');
+  r = await createResponder(ai(OK).a).decide({ ...base, triage: triage(), tools: iso });
+  assert.equal(r.mode, 'auto');
+  // (j)
+  r = await createResponder(ai(OK).a).decide({ ...base, autonomy: 'level4' as any, triage: triage(), tools: tools() });
+  assert.equal(r.mode, 'none');
 });
