@@ -45,11 +45,13 @@ La tabla `support_kb` guarda texto **aprobado por el equipo** (`approved_by` es 
 
 ## 6. Prueba manual [USUARIO]
 
+> **Advertencia:** antes de vincular el número de un cliente, poné su autonomía en `borrador` desde Soporte → Números vinculados; por defecto (sin fila) el bot responde solo con `auto_datos_faq`.
+
 Recomendación: arrancar cada cliente con autonomía **`borrador`** (la IA propone, el equipo envía) y subir solo cuando los borradores salgan bien.
 
 - [ ] Reporte de texto: acuse inmediato, repregunta si falta información, ticket `nuevo`.
 - [ ] Audio largo: se transcribe y aparece en el ticket.
-- [ ] Solo una captura de pantalla: se guarda y se pide contexto.
+- [ ] Solo una captura de pantalla (sin texto): recibe solo el acuse y se crea el ticket; el equipo ve la imagen después del silencio de 10 minutos.
 - [ ] Número desconocido: ticket sin cliente, con el teléfono visible.
 - [ ] Consulta de estado ("¿cuándo sale mi reel?"): respuesta con datos o borrador, según autonomía.
 - [ ] Reporte de bug del software: **nunca** debe recibir respuesta automática.
@@ -62,4 +64,5 @@ Recomendación: arrancar cada cliente con autonomía **`borrador`** (la IA propo
 - Ventana de 24 h de WhatsApp: pasado ese tiempo desde el último mensaje del cliente, solo se puede responder con plantillas.
 - Todavía no hay plantillas aprobadas.
 - El contexto de apps está vacío por ahora.
+- Hay un solo ticket abierto por teléfono.
 - La versión de la API de Meta tiene un valor por defecto `v21.0` en `waClient.ts`: verificar que siga vigente al hacer el alta.

@@ -73,11 +73,15 @@ Mensaje nuevo:
 ${wrapUntrusted(newText)}
 
 Respondé solo con JSON con esta forma:
-{"branch":"contenido|software|comercial|ambiguo","intent":"reporte|consulta_estado|faq","summary":"...","structured":{"what":"...","where":"...","expected":"...","steps":["..."]},"urgency":"baja|media|alta","repoTarget":"motor|portal|app_cliente|null","pieceRef":"...","appRef":"...","missingInfo":["..."]}`;
+{"branch":"contenido|software|comercial|ambiguo","intent":"reporte|consulta_estado|faq","summary":"...","structured":{"what":"...","where":"...","expected":"...","steps":["..."]},"urgency":"baja|media|alta","repoTarget":"motor|portal|app_cliente","pieceRef":"...","appRef":"...","missingInfo":["..."]}
+
+repoTarget: si no corresponde a ningún repositorio, usá el valor null de JSON (sin comillas). pieceRef y appRef: omitilos si no aplican.`;
 }
 
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const optStr = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const PLACEHOLDERS = new Set(['', '...', 'null', 'none']);
+const optStr = (v: unknown) =>
+  typeof v === 'string' && !PLACEHOLDERS.has(v.trim().toLowerCase()) ? v : undefined;
 
 export function parseTriage(raw: unknown): Triage | null {
   if (!isObj(raw)) return null;
@@ -87,7 +91,7 @@ export function parseTriage(raw: unknown): Triage | null {
   if (typeof raw.summary !== 'string' || !raw.summary.trim()) return null;
   if (!URGENCIES.includes(raw.urgency as any)) return null;
   if (!Array.isArray(raw.missingInfo) || !raw.missingInfo.every((m) => typeof m === 'string')) return null;
-  const rt = raw.repoTarget ?? null;
+  const rt = typeof raw.repoTarget === 'string' && PLACEHOLDERS.has(raw.repoTarget.trim().toLowerCase()) ? null : (raw.repoTarget ?? null);
   if (rt !== null && !TARGETS.includes(rt as any)) return null;
   const s = raw.structured;
   if (!isObj(s) || typeof s.what !== 'string' || !s.what.trim()) return null;

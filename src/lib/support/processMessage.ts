@@ -143,13 +143,33 @@ export async function processIncoming(
     throw e;
   }
 
+  const decideReply = async (cid: string, tr: Triage, userText: string) => {
+    const settings = await db.loadSettings(cid);
+    const kb = await db.loadKb(cid);
+    return responder.decide({
+      triage: tr,
+      userText,
+      autonomy: settings.autonomy,
+      tools: makeTools(cid),
+      kb,
+      threshold: settings.confidenceThreshold,
+    });
+  };
+  const draftMeta = (d: { usedTools: string[]; kbIds: string[]; confidence: number; reason: string }) => ({
+    usedTools: d.usedTools,
+    kbIds: d.kbIds,
+    confidence: d.confidence,
+    reason: d.reason,
+  });
+
   const windowOpen = isWindowOpen(msg.timestamp, nowD);
   let reply: string | null = null;
   let ticketPatch: Record<string, unknown> | null = null;
 
   if (mediaFailed) {
     reply = MEDIA_FAIL_TEXT;
-  } else if (ticket.status === 'recopilando' && text.trim()) {
+  } else if (text.trim()) {
+    const collecting = ticket.status === 'recopilando';
     let triage: Triage | null = null;
     try {
       const ctx = clientId ? await db.loadClientContext(clientId) : EMPTY_CTX;
@@ -178,7 +198,21 @@ export async function processIncoming(
       triage = null; // un fallo de IA no impide el ticket
     }
 
-    if (triage) {
+    if (triage && !collecting) {
+      // Ticket ya cerrado de recopilación: solo consultas/FAQ, sin tocar estado ni acuses.
+      if (clientId && triage.intent !== 'reporte' && triage.branch !== 'software') {
+        try {
+          const decision = await decideReply(clientId, triage, text);
+          if (decision.mode === 'auto' && decision.text) {
+            reply = decision.text;
+          } else if (decision.mode === 'draft' && decision.text) {
+            ticketPatch = { draft_reply: decision.text, draft_meta: draftMeta(decision) };
+          }
+        } catch (e) {
+          console.error('[support] responder failed:', e instanceof Error ? e.name : 'error');
+        }
+      }
+    } else if (triage) {
       const asked = ticket.clarifications_asked;
       const action = decideNext(
         { status: ticket.status, clarificationsAsked: asked, lastClientMessageAt: msg.timestamp },
@@ -194,32 +228,16 @@ export async function processIncoming(
         urgency: triage.urgency,
         repo_target: triage.repoTarget,
         structured: triage.structured,
-        draft_reply: null,
-        draft_meta: null,
       };
 
       if (clientId && triage.intent !== 'reporte' && triage.branch !== 'software') {
         try {
-          const settings = await db.loadSettings(clientId);
-          const kb = await db.loadKb(clientId);
-          const decision = await responder.decide({
-            triage,
-            userText: text,
-            autonomy: settings.autonomy,
-            tools: makeTools(clientId),
-            kb,
-            threshold: settings.confidenceThreshold,
-          });
+          const decision = await decideReply(clientId, triage, text);
           if (decision.mode === 'auto' && decision.text) {
             reply = decision.text;
           } else if (decision.mode === 'draft' && decision.text) {
             ticketPatch.draft_reply = decision.text;
-            ticketPatch.draft_meta = {
-              usedTools: decision.usedTools,
-              kbIds: decision.kbIds,
-              confidence: decision.confidence,
-              reason: decision.reason,
-            };
+            ticketPatch.draft_meta = draftMeta(decision);
           }
         } catch (e) {
           console.error('[support] responder failed:', e instanceof Error ? e.name : 'error');

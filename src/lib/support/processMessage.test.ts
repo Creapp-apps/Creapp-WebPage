@@ -11,9 +11,12 @@ const triage: Triage = {
   structured: { what: 'x' }, urgency: 'baja', repoTarget: null, missingInfo: [],
 };
 
-function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows?: boolean; sendThrows?: boolean; countThrows?: boolean } = {}) {
+function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows?: boolean; sendThrows?: boolean; countThrows?: boolean; openStatus?: 'nuevo'; tri?: Triage; autoText?: string } = {}) {
   const known = opts.known ?? true;
-  const tickets: (TicketRow & Record<string, unknown>)[] = [];
+  const tickets: (TicketRow & Record<string, unknown>)[] = opts.openStatus
+    ? [{ id: 't0', client_id: 'c1', status: opts.openStatus, clarifications_asked: 0, last_client_message_at: NOW }]
+    : [];
+  const patches: Record<string, unknown>[] = [];
   const seen = new Set<string>();
   const messages: Record<string, Record<string, unknown>> = {};
   const sent: string[] = [];
@@ -28,7 +31,7 @@ function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows
       tickets.push(t);
       return t;
     },
-    updateTicket: async (_id, p) => void Object.assign(tickets[0], p),
+    updateTicket: async (_id, p) => void (patches.push(p), Object.assign(tickets[0], p)),
     appendMessage: async (id, p) => void (messages[id] = { ...messages[id], ...p }),
     releaseMessage: async (id) => void (calls.released++, seen.delete(id)),
     recordOutbound: async () => {},
@@ -51,13 +54,13 @@ function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows
     },
     ai: {
       transcribe: async () => { if (opts.transcribeThrows) throw new Error('boom'); return 'hola'; },
-      classify: async () => triage,
+      classify: async () => opts.tri ?? triage,
     },
-    responder: { decide: async () => (calls.decide++, { mode: 'none' as const, text: null, reason: '', usedTools: [], kbIds: [], confidence: 0 }) },
+    responder: { decide: async () => (calls.decide++, { mode: (opts.autoText ? 'auto' : 'none') as 'auto' | 'none', text: opts.autoText ?? null, reason: '', usedTools: [], kbIds: [], confidence: 0 }) },
     makeTools: () => { calls.makeTools++; return {} as never; },
     now: () => NOW,
   };
-  return { deps, tickets, messages, sent, calls };
+  return { deps, tickets, messages, sent, calls, patches };
 }
 
 const base: IncomingMessage = { waMessageId: 'w1', from: '549111', timestamp: NOW, kind: 'text', text: 'no sale mi reel' };
@@ -111,4 +114,29 @@ test('countRecentFromPhone falla: libera el mensaje y relanza', async () => {
   const s = setup({ countThrows: true });
   await assert.rejects(processIncoming(base, s.deps), /count down/);
   assert.equal(s.calls.released, 1);
+});
+
+const TICKET_COLUMNS = new Set([
+  'client_id', 'phone', 'branch', 'status', 'summary', 'structured', 'urgency', 'repo_target', 'intent',
+  'clarifications_asked', 'last_client_message_at', 'draft_reply', 'draft_meta', 'updated_at',
+]);
+
+test('los patches de ticket solo usan columnas que existen en la migración', async () => {
+  const s = setup();
+  await processIncoming(base, s.deps);
+  const keys = s.patches.flatMap((p) => Object.keys(p));
+  assert.ok(keys.includes('intent'));
+  for (const k of keys) assert.ok(TICKET_COLUMNS.has(k), `columna inexistente: ${k}`);
+});
+
+test('ticket nuevo + consulta_estado: respuesta auto y estado intacto', async () => {
+  const s = setup({
+    openStatus: 'nuevo',
+    tri: { ...triage, intent: 'consulta_estado' },
+    autoText: 'Sale el martes.',
+  });
+  await processIncoming(base, s.deps);
+  assert.deepEqual(s.sent, ['Sale el martes.']);
+  assert.equal(s.tickets[0].status, 'nuevo');
+  assert.equal(s.tickets[0].clarifications_asked, 0);
 });

@@ -25,6 +25,7 @@ create table if not exists public.support_tickets (
   structured jsonb,
   urgency text check (urgency in ('baja', 'media', 'alta')),
   repo_target text check (repo_target in ('motor', 'portal', 'app_cliente')),
+  intent text check (intent in ('reporte', 'consulta_estado', 'faq')),
   clarifications_asked int not null default 0,
   last_client_message_at timestamptz,
   draft_reply text,
@@ -32,6 +33,9 @@ create table if not exists public.support_tickets (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.support_tickets
+  add column if not exists intent text check (intent in ('reporte', 'consulta_estado', 'faq'));
 
 create index if not exists support_tickets_phone_status_idx
   on public.support_tickets (phone, status);
@@ -165,3 +169,20 @@ drop trigger if exists trg_notify_team_on_support_ticket_ready on public.support
 create trigger trg_notify_team_on_support_ticket_ready
   after insert or update of status on public.support_tickets
   for each row execute function public.notify_team_on_support_ticket_ready();
+
+-- 7. Realtime para la consola de soporte
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'support_tickets'
+  ) then
+    alter publication supabase_realtime add table public.support_tickets;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'support_messages'
+  ) then
+    alter publication supabase_realtime add table public.support_messages;
+  end if;
+end $$;
