@@ -88,3 +88,10 @@ npm run dev
 <div align="center">
 <sub>Diseñado y construido con obsesión por el detalle por <b>CreAPP Software Lab</b> © 2026</sub>
 </div>
+
+
+## 💬 Soporte por WhatsApp (triage)
+
+Webhook: `/api/support/whatsapp-webhook` (Meta Cloud API). Cierre por silencio: cron `/api/cron/support-finalize` (cada 5 min).
+Variables de servidor: `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `GEMINI_API_KEY`, más `SUPABASE_SERVICE_ROLE_KEY` y `CRON_SECRET`.
+Migraciones: `supabase/migrations/2026120512*`, `...13*` y `...14*` (a aplicar a mano).

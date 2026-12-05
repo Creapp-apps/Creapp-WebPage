@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/publish-reminders",
       "schedule": "7-59/15 * * * *"
+    },
+    {
+      "path": "/api/cron/support-finalize",
+      "schedule": "*/5 * * * *"
     }
   ],
   "rewrites": [
