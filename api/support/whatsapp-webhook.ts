@@ -45,33 +45,43 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, messages: 0 });
   }
 
+  if (!messages.length) return res.status(200).json({ ok: true, messages: 0 });
+
+  // Deps antes de responder 200: si falta config, 500 y Meta reintenta.
+  let deps;
+  try {
+    const token = process.env.WHATSAPP_TOKEN;
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
+    if (!token || !phoneNumberId || !apiKey) throw new Error('missing_config');
+    const supabase = serviceClient();
+    deps = {
+      db: createSupabaseSupportDb(supabase),
+      wa: createWaClient({ token, phoneNumberId }),
+      ai: createGeminiTriageAi({ apiKey }),
+      responder: createResponder(createGeminiResponderAi({ apiKey })),
+      makeTools: (clientId: string) => createReadTools(supabase as any, clientId),
+      now: () => new Date(),
+    };
+  } catch (e: any) {
+    console.error('[support-webhook] setup falló:', e?.name ?? 'error');
+    return res.status(500).json({ error: 'Server not configured' });
+  }
+
   res.status(200).json({ ok: true, messages: messages.length });
-  if (!messages.length) return;
 
   waitUntil(
     (async () => {
-      const token = process.env.WHATSAPP_TOKEN;
-      const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-      const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
-      if (!token || !phoneNumberId || !apiKey) {
-        console.error('[support-webhook] faltan WHATSAPP_TOKEN/WHATSAPP_PHONE_NUMBER_ID/GEMINI_API_KEY');
-        return;
-      }
-      const supabase = serviceClient();
-      const deps = {
-        db: createSupabaseSupportDb(supabase),
-        wa: createWaClient({ token, phoneNumberId }),
-        ai: createGeminiTriageAi({ apiKey }),
-        responder: createResponder(createGeminiResponderAi({ apiKey })),
-        makeTools: (clientId: string) => createReadTools(supabase as any, clientId),
-        now: () => new Date(),
-      };
-      for (const msg of messages) {
-        try {
-          await processIncoming(msg, deps);
-        } catch (e: any) {
-          console.error('[support-webhook] fallo', last4(msg.from), e?.name ?? 'error');
+      try {
+        for (const msg of messages) {
+          try {
+            await processIncoming(msg, deps);
+          } catch (e: any) {
+            console.error('[support-webhook] fallo', last4(msg.from), e?.name ?? 'error');
+          }
         }
+      } catch (e: any) {
+        console.error('[support-webhook] fallo general:', e?.name ?? 'error');
       }
     })(),
   );

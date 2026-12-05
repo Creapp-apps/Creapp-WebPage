@@ -5,6 +5,7 @@ import type { Autonomy, KbEntry } from './responder.js';
 import { DuplicateOpenTicketError, type SupportDb, type TicketRow } from './processMessage.js';
 
 const OPEN = ['recopilando', 'nuevo', 'en_curso'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BUCKET = 'support-media';
 
 type Sb = { from: (t: string) => any; storage?: { from: (b: string) => any } };
@@ -159,6 +160,7 @@ export function createSupabaseSupportDb(supabase: Sb): SupportDb {
     },
 
     async loadKb(clientId): Promise<KbEntry[]> {
+      if (!UUID_RE.test(clientId)) return [];
       const { data, error } = await supabase
         .from('support_kb')
         .select('id, question, answer, active, client_id')
