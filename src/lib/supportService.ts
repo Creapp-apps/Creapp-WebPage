@@ -158,3 +158,48 @@ export async function mediaSignedUrl(path: string): Promise<string | null> {
   if (error) return null;
   return data?.signedUrl ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// Números vinculados (support_numbers)
+// ---------------------------------------------------------------------------
+export type SupportNumber = { phone: string; clientId: string | null; clientName: string; label: string | null };
+export type ClientLite = { id: string; name: string };
+
+/** WhatsApp manda `from` solo con dígitos y código de país. */
+export function normalizePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  return digits.length >= 8 && digits.length <= 15 ? digits : null;
+}
+
+export async function listClientsLite(): Promise<ClientLite[]> {
+  const { data, error } = await getSupabase().from('clients').select('id, name').order('name', { ascending: true }).limit(1000);
+  if (error) throw error;
+  return ((data ?? []) as { id: string; name: string }[]).map((c) => ({ id: c.id, name: c.name }));
+}
+
+export async function listNumbers(): Promise<SupportNumber[]> {
+  const { data, error } = await getSupabase()
+    .from('support_numbers')
+    .select('phone, client_id, label, clients(name)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return ((data ?? []) as unknown as { phone: string; client_id: string | null; label: string | null; clients: { name: string } | { name: string }[] | null }[]).map((r) => {
+    const c = Array.isArray(r.clients) ? r.clients[0] : r.clients;
+    return { phone: r.phone, clientId: r.client_id, clientName: c?.name ?? 'Sin cliente', label: r.label };
+  });
+}
+
+export async function addNumber(input: { phone: string; clientId: string; label?: string }): Promise<void> {
+  const phone = normalizePhone(input.phone);
+  if (!phone) throw new Error('El teléfono debe tener entre 8 y 15 dígitos, con código de país.');
+  const { error } = await getSupabase().from('support_numbers').upsert(
+    { phone, client_id: input.clientId, label: input.label?.trim() || null },
+    { onConflict: 'phone' },
+  );
+  if (error) throw error;
+}
+
+export async function removeNumber(phone: string): Promise<void> {
+  const { error } = await getSupabase().from('support_numbers').delete().eq('phone', phone);
+  if (error) throw error;
+}

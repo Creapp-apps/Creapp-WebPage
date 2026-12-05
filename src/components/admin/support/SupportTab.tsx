@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Headset, Loader2 } from 'lucide-react';
+import { Headset, Link2, Loader2 } from 'lucide-react';
 import {
   BRANCH_LABEL, STATUS_LABEL, listTickets, subscribeTickets,
   type TicketBranch, type TicketRow, type TicketStatus,
 } from '@/lib/supportService';
 import TicketDetail from './TicketDetail';
+import LinkedNumbers from './LinkedNumbers';
 
 const URGENCY_STYLE: Record<string, string> = {
   alta: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
@@ -21,6 +22,7 @@ export const SupportTab: React.FC = () => {
   const [branch, setBranch] = useState<TicketBranch | 'all'>('all');
   const [status, setStatus] = useState<TicketStatus | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showNumbers, setShowNumbers] = useState(false);
   const reqId = useRef(0);
 
   const load = useCallback(async () => {
@@ -39,13 +41,15 @@ export const SupportTab: React.FC = () => {
   useEffect(() => { setLoading(true); load(); }, [load]);
   useEffect(() => subscribeTickets(() => { load(); }), [load]);
 
+  if (showNumbers) return <LinkedNumbers onBack={() => setShowNumbers(false)} />;
   if (openId) return <TicketDetail ticketId={openId} onBack={() => setOpenId(null)} onChanged={load} />;
 
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Headset size={18} className="text-purple-400" /> Soporte</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setShowNumbers(true)} className={`${selectCls} flex items-center gap-1.5`}><Link2 size={12} /> Números vinculados</button>
           <select aria-label="Filtrar por rama" value={branch} onChange={(e) => setBranch(e.target.value as TicketBranch | 'all')} className={selectCls}>
             <option value="all">Todas las ramas</option>
             {(Object.keys(BRANCH_LABEL) as TicketBranch[]).map((b) => <option key={b} value={b}>{BRANCH_LABEL[b]}</option>)}
