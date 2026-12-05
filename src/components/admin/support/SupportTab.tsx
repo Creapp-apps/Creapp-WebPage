@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Headset, Link2, Loader2 } from 'lucide-react';
+import { FileEdit, Gauge, Headset, Link2, Loader2 } from 'lucide-react';
 import {
-  BRANCH_LABEL, STATUS_LABEL, listTickets, subscribeTickets,
+  BRANCH_LABEL, STATUS_LABEL, countDrafts, listTickets, subscribeTickets,
   type TicketBranch, type TicketRow, type TicketStatus,
 } from '@/lib/supportService';
 import TicketDetail from './TicketDetail';
 import LinkedNumbers from './LinkedNumbers';
+import DraftReview from './DraftReview';
+import ModelDuel from './ModelDuel';
 
 const URGENCY_STYLE: Record<string, string> = {
   alta: 'bg-rose-500/10 text-rose-300 border-rose-500/20',
@@ -23,6 +25,8 @@ export const SupportTab: React.FC = () => {
   const [status, setStatus] = useState<TicketStatus | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [showNumbers, setShowNumbers] = useState(false);
+  const [view, setView] = useState<'tickets' | 'drafts' | 'duel'>('tickets');
+  const [draftCount, setDraftCount] = useState(0);
   const reqId = useRef(0);
 
   const load = useCallback(async () => {
@@ -39,8 +43,12 @@ export const SupportTab: React.FC = () => {
   }, [branch, status]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
-  useEffect(() => subscribeTickets(() => { load(); }), [load]);
+  const loadDrafts = useCallback(() => { countDrafts().then(setDraftCount).catch(() => setDraftCount(0)); }, []);
+  useEffect(() => { loadDrafts(); }, [loadDrafts, view]);
+  useEffect(() => subscribeTickets(() => { load(); loadDrafts(); }), [load, loadDrafts]);
 
+  if (view === 'drafts') return <DraftReview onBack={() => setView('tickets')} onChanged={loadDrafts} />;
+  if (view === 'duel') return <ModelDuel onBack={() => setView('tickets')} />;
   if (showNumbers) return <LinkedNumbers onBack={() => setShowNumbers(false)} />;
   if (openId) return <TicketDetail ticketId={openId} onBack={() => setOpenId(null)} onChanged={load} />;
 
@@ -49,6 +57,11 @@ export const SupportTab: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-white"><Headset size={18} className="text-purple-400" /> Soporte</h2>
         <div className="flex flex-wrap gap-2">
+          <button onClick={() => setView('drafts')} className={`${selectCls} flex items-center gap-1.5`}>
+            <FileEdit size={12} /> Borradores
+            {draftCount > 0 && <span className="rounded-full bg-purple-600 px-1.5 text-[10px] text-white">{draftCount}</span>}
+          </button>
+          <button onClick={() => setView('duel')} className={`${selectCls} flex items-center gap-1.5`}><Gauge size={12} /> Duelo de modelos</button>
           <button onClick={() => setShowNumbers(true)} className={`${selectCls} flex items-center gap-1.5`}><Link2 size={12} /> Números vinculados</button>
           <select aria-label="Filtrar por rama" value={branch} onChange={(e) => setBranch(e.target.value as TicketBranch | 'all')} className={selectCls}>
             <option value="all">Todas las ramas</option>

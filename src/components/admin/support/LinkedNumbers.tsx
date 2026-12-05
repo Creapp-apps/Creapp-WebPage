@@ -1,11 +1,61 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Link2, Loader2, Phone, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Link2, Loader2, Phone, Plus, Trash2, Bot } from 'lucide-react';
 import {
-  addNumber, listClientsLite, listNumbers, normalizePhone, removeNumber,
-  type ClientLite, type SupportNumber,
+  addNumber, getClientAutonomy, setClientAutonomy, listClientsLite, listNumbers, normalizePhone, removeNumber,
+  type Autonomy, type ClientAutonomy, type ClientLite, type SupportNumber,
 } from '@/lib/supportService';
 
 const inputCls = 'rounded-lg border border-white/10 bg-[#17171F] px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600';
+
+const AUTONOMY_HELP: Record<Autonomy, { label: string; help: string }> = {
+  solo_ticket: { label: 'Solo ticket', help: 'No responde: solo arma el ticket y avisa al equipo.' },
+  borrador: { label: 'Borrador', help: 'Prepara una respuesta y espera que la apruebes antes de enviarla.' },
+  auto_datos: { label: 'Auto con datos', help: 'Responde solo consultas que se resuelven con datos reales del cliente.' },
+  auto_datos_faq: { label: 'Auto con datos y FAQ', help: 'Además de datos, responde con las preguntas frecuentes cargadas.' },
+};
+
+const AutonomyPanel: React.FC<{ clients: ClientLite[] }> = ({ clients }) => {
+  const [clientId, setClientId] = useState('');
+  const [cfg, setCfg] = useState<ClientAutonomy | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setCfg(null); setMsg(null);
+    if (!clientId) return;
+    getClientAutonomy(clientId).then(setCfg).catch((e) => { console.error(e); setMsg('No se pudo cargar la configuración.'); });
+  }, [clientId]);
+
+  const save = async (next: ClientAutonomy) => {
+    setCfg(next);
+    try { await setClientAutonomy(clientId, next.autonomy, next.confidenceThreshold, next.shadowOk); setMsg('Guardado.'); }
+    catch (e) { console.error(e); setMsg('No se pudo guardar.'); }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-white"><Bot size={15} className="text-purple-400" /> Autonomía de respuesta por cliente</h3>
+      <select aria-label="Cliente" value={clientId} onChange={(e) => setClientId(e.target.value)} className={inputCls}>
+        <option value="">Elegir cliente</option>
+        {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      {cfg && (
+        <div className="space-y-2">
+          <select aria-label="Nivel de autonomía" value={cfg.autonomy} onChange={(e) => save({ ...cfg, autonomy: e.target.value as Autonomy })} className={inputCls}>
+            {(Object.keys(AUTONOMY_HELP) as Autonomy[]).map((a) => <option key={a} value={a}>{AUTONOMY_HELP[a].label}</option>)}
+          </select>
+          <p className="text-xs text-zinc-400">{AUTONOMY_HELP[cfg.autonomy].help}</p>
+          <label className="flex items-start gap-2 text-xs text-zinc-300">
+            <input type="checkbox" checked={cfg.shadowOk} onChange={(e) => save({ ...cfg, shadowOk: e.target.checked })} className="mt-0.5" />
+            <span>Comparar modelos con los mensajes de este cliente.
+              <span className="block text-zinc-500">Los mensajes de este cliente se envían a DeepSeek (servidores en China) solo para comparar modelos. Apagado por defecto.</span>
+            </span>
+          </label>
+        </div>
+      )}
+      {msg && <p className="text-[11px] text-zinc-500">{msg}</p>}
+    </div>
+  );
+};
 
 export const LinkedNumbers: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [numbers, setNumbers] = useState<SupportNumber[]>([]);
@@ -77,6 +127,8 @@ export const LinkedNumbers: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </button>
         {phone && !normalized && <span className="text-[11px] text-amber-300">Debe tener entre 8 y 15 dígitos.</span>}
       </form>
+
+      <AutonomyPanel clients={clients} />
 
       {loading && <Loader2 className="animate-spin text-zinc-500" />}
       {error && <p className="text-sm text-rose-400">{error}</p>}

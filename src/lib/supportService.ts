@@ -1,4 +1,6 @@
 import { getSupabase } from './supabaseClient';
+import { aggregateDuel, type DuelStat } from './support/duelStats';
+import type { Autonomy } from './support/responder';
 
 export type TicketBranch = 'contenido' | 'software' | 'comercial' | 'ambiguo';
 export type TicketStatus = 'recopilando' | 'nuevo' | 'en_curso' | 'resuelto' | 'incompleto';
@@ -201,5 +203,111 @@ export async function addNumber(input: { phone: string; clientId: string; label?
 
 export async function removeNumber(phone: string): Promise<void> {
   const { error } = await getSupabase().from('support_numbers').delete().eq('phone', phone);
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Borradores, duelo de modelos y autonomía por cliente
+// ---------------------------------------------------------------------------
+
+export type { DuelStat, Autonomy };
+export type DraftMeta = { usedTools?: string[]; kbIds?: string[]; confidence?: number; reason?: string };
+export type DraftRow = {
+  ticketId: string;
+  clientName: string;
+  phone: string;
+  summary: string;
+  draftReply: string;
+  meta: DraftMeta;
+  lastClientMessageAt: string;
+};
+
+export async function listDrafts(): Promise<DraftRow[]> {
+  const { data, error } = await getSupabase()
+    .from('support_tickets')
+    .select('id, phone, summary, draft_reply, draft_meta, last_client_message_at, clients(name)')
+    .not('draft_reply', 'is', null)
+    .order('last_client_message_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return ((data ?? []) as unknown as Array<Record<string, any>>).map((r) => {
+    const c = Array.isArray(r.clients) ? r.clients[0] : r.clients;
+    return {
+      ticketId: r.id,
+      clientName: c?.name?.trim() || 'Sin cliente asignado',
+      phone: r.phone,
+      summary: r.summary?.trim() || 'Sin resumen',
+      draftReply: r.draft_reply,
+      meta: (r.draft_meta ?? {}) as DraftMeta,
+      lastClientMessageAt: r.last_client_message_at,
+    };
+  });
+}
+
+export async function countDrafts(): Promise<number> {
+  const { count, error } = await getSupabase()
+    .from('support_tickets')
+    .select('id', { count: 'exact', head: true })
+    .not('draft_reply', 'is', null);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+async function callDraftEndpoint(payload: Record<string, unknown>): Promise<any> {
+  const { data } = await getSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Sin sesión activa');
+  const res = await fetch('/api/support/approve-draft', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((json as { error?: string }).error || 'No se pudo completar la acción');
+  return json;
+}
+
+export async function approveDraft(ticketId: string, editedText?: string): Promise<{ sent: boolean; reason?: 'window_closed' | 'not_draft' }> {
+  return callDraftEndpoint({ ticketId, editedText });
+}
+
+export async function discardDraft(ticketId: string): Promise<void> {
+  await callDraftEndpoint({ ticketId, action: 'discard' });
+}
+
+export async function getDuelStats(): Promise<DuelStat[]> {
+  const { data, error } = await getSupabase()
+    .from('support_ai_runs')
+    .select('model, ok, latency_ms, input_tokens, output_tokens')
+    .order('created_at', { ascending: false })
+    .limit(5000);
+  if (error) throw error;
+  return aggregateDuel((data ?? []) as any[]);
+}
+
+export type ClientAutonomy = { autonomy: Autonomy; confidenceThreshold: number; shadowOk: boolean };
+const DEFAULT_AUTONOMY: ClientAutonomy = { autonomy: 'auto_datos_faq', confidenceThreshold: 0.8, shadowOk: false };
+
+export async function getClientAutonomy(clientId: string): Promise<ClientAutonomy> {
+  const { data, error } = await getSupabase()
+    .from('support_client_settings')
+    .select('autonomy, confidence_threshold, shadow_ok')
+    .eq('client_id', clientId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return DEFAULT_AUTONOMY;
+  return { autonomy: data.autonomy, confidenceThreshold: Number(data.confidence_threshold), shadowOk: !!data.shadow_ok };
+}
+
+export async function setClientAutonomy(
+  clientId: string,
+  autonomy: Autonomy,
+  threshold?: number,
+  shadowOk?: boolean,
+): Promise<void> {
+  const row: Record<string, unknown> = { client_id: clientId, autonomy };
+  if (threshold !== undefined) row.confidence_threshold = threshold;
+  if (shadowOk !== undefined) row.shadow_ok = shadowOk;
+  const { error } = await getSupabase().from('support_client_settings').upsert(row, { onConflict: 'client_id' });
   if (error) throw error;
 }
