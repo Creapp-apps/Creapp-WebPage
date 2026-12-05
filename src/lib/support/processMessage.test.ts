@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { processIncoming, type SupportDb, type TicketRow } from './processMessage';
+import { ACK_TEXT } from './ticketFlow';
+import type { IncomingMessage } from './waWebhook';
+import type { Triage } from './triage';
+
+const NOW = new Date('2026-12-05T12:00:00Z');
+const triage: Triage = {
+  branch: 'contenido', intent: 'reporte', summary: 's',
+  structured: { what: 'x' }, urgency: 'baja', repoTarget: null, missingInfo: [],
+};
+
+function setup(opts: { known?: boolean; transcribeThrows?: boolean } = {}) {
+  const known = opts.known ?? true;
+  const tickets: (TicketRow & Record<string, unknown>)[] = [];
+  const seen = new Set<string>();
+  const messages: Record<string, Record<string, unknown>> = {};
+  const sent: string[] = [];
+  const calls = { makeTools: 0, decide: 0 };
+  const db: SupportDb = {
+    findNumber: async () => (known ? { client_id: 'c1' } : null),
+    insertMessageIfNew: async (m) => (seen.has(m.waMessageId) ? false : (seen.add(m.waMessageId), true)),
+    openTicketFor: async () => tickets[0] ?? null,
+    createTicket: async (i) => {
+      const t = { id: 't1', status: 'recopilando' as const, clarifications_asked: 0, ...i };
+      tickets.push(t);
+      return t;
+    },
+    updateTicket: async (_id, p) => void Object.assign(tickets[0], p),
+    appendMessage: async (id, p) => void (messages[id] = { ...messages[id], ...p }),
+    loadClientContext: async () => ({ clientName: 'C', campaigns: [], recentPieces: [], apps: [] }),
+    recentHistory: async () => [],
+    countRecentFromPhone: async () => 1,
+    uploadMedia: async () => {},
+    loadSettings: async () => ({ autonomy: 'auto_datos_faq', confidenceThreshold: 0.8, shadowOk: false }),
+    loadKb: async () => [],
+  };
+  const deps = {
+    db,
+    wa: {
+      downloadMedia: async () => ({ data: new Uint8Array([1]), mimeType: 'audio/ogg' }),
+      sendText: async (_to: string, b: string) => (sent.push(b), { waMessageId: 'o' }),
+    },
+    ai: {
+      transcribe: async () => { if (opts.transcribeThrows) throw new Error('boom'); return 'hola'; },
+      classify: async () => triage,
+    },
+    responder: { decide: async () => (calls.decide++, { mode: 'none' as const, text: null, reason: '', usedTools: [], kbIds: [], confidence: 0 }) },
+    makeTools: () => { calls.makeTools++; return {} as never; },
+    now: () => NOW,
+  };
+  return { deps, tickets, messages, sent, calls };
+}
+
+const base: IncomingMessage = { waMessageId: 'w1', from: '549111', timestamp: NOW, kind: 'text', text: 'no sale mi reel' };
+
+test('duplicado: un ticket y un envío', async () => {
+  const s = setup();
+  assert.equal((await processIncoming(base, s.deps)).status, 'processed');
+  assert.equal((await processIncoming(base, s.deps)).status, 'duplicate');
+  assert.equal(s.tickets.length, 1);
+  assert.equal(s.sent.length, 1);
+});
+
+test('transcribe falla: ticket creado, processing_error y pedido por texto', async () => {
+  const s = setup({ transcribeThrows: true });
+  await processIncoming({ ...base, kind: 'audio', text: undefined, mediaId: 'm1' }, s.deps);
+  assert.equal(s.tickets.length, 1);
+  assert.ok(s.messages.w1.processing_error);
+  assert.equal(s.sent.length, 1);
+  assert.match(s.sent[0], /texto/);
+});
+
+test('ventana cerrada: no envía, el ticket igual se actualiza', async () => {
+  const s = setup();
+  await processIncoming({ ...base, timestamp: new Date(NOW.getTime() - 25 * 3_600_000) }, s.deps);
+  assert.equal(s.sent.length, 0);
+  assert.equal(s.tickets[0].summary, 's');
+});
+
+test('número desconocido: client_id nulo, acuse genérico, sin tools ni responder', async () => {
+  const s = setup({ known: false });
+  await processIncoming(base, s.deps);
+  assert.equal(s.tickets[0].client_id, null);
+  assert.deepEqual(s.sent, [ACK_TEXT]);
+  assert.equal(s.calls.makeTools, 0);
+  assert.equal(s.calls.decide, 0);
+});
