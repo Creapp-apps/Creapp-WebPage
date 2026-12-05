@@ -121,7 +121,9 @@ export default function EmbeddedTerminal() {
         })
       : () => { /* preload viejo: drag&drop no disponible hasta reiniciar la app */ };
 
-    creappTerm.start({ cols: term.cols, rows: term.rows });
+    Promise.resolve(creappTerm.start({ cols: term.cols, rows: term.rows }))
+      .then(() => { if (!disposed) window.dispatchEvent(new Event('creapp:terminal-ready')); })
+      .catch(() => { /* sin PTY: el que espera usa su timeout */ });
 
     const ro = new ResizeObserver(() => {
       try {

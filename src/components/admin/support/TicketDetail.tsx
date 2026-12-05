@@ -18,8 +18,16 @@ const termBridge = (): TermBridge | undefined =>
 function openTerminal(): Promise<void> {
   return new Promise((resolve) => {
     window.dispatchEvent(new CustomEvent('creapp:open-terminal', { detail: { done: () => resolve() } }));
-    setTimeout(resolve, 2500);
+    setTimeout(resolve, 6000);
   });
+}
+
+/** Escribe el prompt como bracketed paste, sin Enter final. Único punto a ajustar tras la prueba en desktop. */
+function pasteToTerminal(text: string): boolean {
+  const w = termBridge()?.write;
+  if (!w) return false;
+  w('\x1b[200~' + text + '\x1b[201~');
+  return true;
 }
 
 const MediaBlock: React.FC<{ m: TicketMessage }> = ({ m }) => {
@@ -28,7 +36,7 @@ const MediaBlock: React.FC<{ m: TicketMessage }> = ({ m }) => {
   useEffect(() => {
     let alive = true;
     if (!m.mediaPath) return;
-    mediaSignedUrl(m.mediaPath).then((u) => { if (alive) { setUrl(u); setFailed(!u); } });
+    mediaSignedUrl(m.mediaPath).then((u) => { if (alive) { setUrl(u); setFailed(!u); } }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [m.mediaPath]);
   if (!m.mediaPath) return null;
@@ -48,12 +56,12 @@ export const TicketDetail: React.FC<{ ticketId: string; onBack: () => void; onCh
   const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<'ok' | 'fail' | null>(null);
   const desktop = isDesktop() && !!termBridge()?.write;
 
   useEffect(() => {
     let alive = true;
-    setData(null); setError(null); setSent(false);
+    setData(null); setError(null); setSent(null);
     getTicket(ticketId)
       .then((d) => { if (alive) setData(d); })
       .catch(() => { if (alive) setError('No se pudo cargar el ticket.'); });
@@ -89,8 +97,7 @@ export const TicketDetail: React.FC<{ ticketId: string; onBack: () => void; onCh
         mediaNames: inbound.filter((m) => m.mediaPath).map((m) => m.mediaPath!.split('/').pop() ?? m.mediaPath!),
       });
       await openTerminal();
-      termBridge()?.write?.(prompt); // sin salto de línea: queda escrito, no se ejecuta
-      setSent(true);
+      setSent(pasteToTerminal(prompt) ? 'ok' : 'fail');
     } finally { setSending(false); }
   };
 
@@ -133,7 +140,8 @@ export const TicketDetail: React.FC<{ ticketId: string; onBack: () => void; onCh
           {sending ? <Loader2 size={14} className="animate-spin" /> : <TerminalIcon size={14} />} Enviar a consola
         </button>
         {!desktop && <p className="mt-1.5 text-[11px] text-zinc-500">Solo disponible en la suite de escritorio (necesita la terminal embebida).</p>}
-        {sent && <p className="mt-1.5 text-[11px] text-emerald-400">Prompt escrito en la terminal. Revisalo y apretá Enter para ejecutarlo.</p>}
+        {sent === 'ok' && <p className="mt-1.5 text-[11px] text-emerald-400">Prompt enviado a la terminal. Si no aparece, pegalo de nuevo. Revisalo y apretá Enter para ejecutarlo.</p>}
+        {sent === 'fail' && <p className="mt-1.5 text-[11px] text-amber-400">No se pudo escribir en la terminal. Probá de nuevo.</p>}
       </section>
 
       <section>

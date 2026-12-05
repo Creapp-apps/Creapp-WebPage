@@ -114,8 +114,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       terminalMountedRef.current = true;
       setTerminalMounted(true);
       setTerminalOpen(true);
-      // Si recién se monta, el PTY tarda en existir: esperar antes de escribir.
-      setTimeout(() => done?.(), wasMounted ? 50 : 1200);
+      if (wasMounted) { setTimeout(() => done?.(), 50); return; }
+      // Arranque en frío: esperar a que EmbeddedTerminal avise que el PTY existe (timeout como respaldo).
+      let fired = false;
+      const finish = () => {
+        if (fired) return;
+        fired = true;
+        window.removeEventListener('creapp:terminal-ready', finish);
+        setTimeout(() => done?.(), 100);
+      };
+      window.addEventListener('creapp:terminal-ready', finish);
+      setTimeout(finish, 4000);
     };
     window.addEventListener('creapp:open-terminal', onOpen);
     return () => window.removeEventListener('creapp:open-terminal', onOpen);
