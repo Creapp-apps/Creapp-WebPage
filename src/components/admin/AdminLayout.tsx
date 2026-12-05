@@ -37,6 +37,7 @@ import {
   Terminal,
   StickyNote,
   HardDrive,
+  Headset,
 } from 'lucide-react';
 import creappLogoOfficial from '@/assets/CREAPP LOGO VECTOR.png';
 import { useAuth } from '@/context/AuthContext';
@@ -46,6 +47,7 @@ import { NotificationBell } from './NotificationBell';
 import { Terminal as TerminalIcon } from 'lucide-react';
 import EmbeddedTerminal from '../terminal/EmbeddedTerminal';
 import { canDock, clampTermWidth, defaultTermWidth } from '@/lib/terminalDock';
+import { countNewTickets, subscribeTickets } from '@/lib/supportService';
 
 export type AdminTab = 
   | 'dashboard'
@@ -61,7 +63,8 @@ export type AdminTab =
   | 'content_campaigns'
   | 'launches'
   | 'storage'
-  | 'content_creator';
+  | 'content_creator'
+  | 'support';
 
 interface AdminLayoutProps {
   currentTab: AdminTab;
@@ -93,7 +96,30 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
+  const terminalMountedRef = useRef(false);
   const [terminalMounted, setTerminalMounted] = useState(false); // se monta recién al abrir (no spawnea el PTY al cargar la app)
+  // Soporte: badge con tickets en estado 'nuevo' (realtime) y apertura de la terminal a pedido.
+  const [supportNew, setSupportNew] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => { countNewTickets().then((n) => { if (alive) setSupportNew(n); }).catch(() => {}); };
+    refresh();
+    const off = subscribeTickets(refresh);
+    return () => { alive = false; off(); };
+  }, []);
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const done = (e as CustomEvent<{ done?: () => void }>).detail?.done;
+      const wasMounted = terminalMountedRef.current;
+      terminalMountedRef.current = true;
+      setTerminalMounted(true);
+      setTerminalOpen(true);
+      // Si recién se monta, el PTY tarda en existir: esperar antes de escribir.
+      setTimeout(() => done?.(), wasMounted ? 50 : 1200);
+    };
+    window.addEventListener('creapp:open-terminal', onOpen);
+    return () => window.removeEventListener('creapp:open-terminal', onOpen);
+  }, []);
   // Cajón de terminal: ancho redimensionable (persistido) y modo acoplado (empuja el contenido) o superpuesto.
   const [vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
   const [termWidth, setTermWidth] = useState<number>(() => {
@@ -253,6 +279,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           id: 'content_campaigns',
           label: 'Campañas de Contenido',
           icon: Megaphone,
+        },
+        {
+          id: 'support',
+          label: 'Soporte',
+          icon: Headset,
+          ...(supportNew > 0
+            ? { badge: String(supportNew), badgeColor: 'bg-rose-500/10 text-rose-300 border-rose-500/20' }
+            : {}),
         },
         {
           id: 'launches',
@@ -1226,7 +1260,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Terminal embebido (cajón lateral derecho tipo VS Code) — keep-mounted para no matar el PTY. */}
       <button
-        onClick={() => setTerminalOpen((v) => { const nv = !v; if (nv) setTerminalMounted(true); return nv; })}
+        onClick={() => setTerminalOpen((v) => { const nv = !v; if (nv) { terminalMountedRef.current = true; setTerminalMounted(true); } return nv; })}
         title="Terminal (Claude)"
         style={{ position: 'fixed', right: terminalOpen ? effTermWidth + 16 : 20, bottom: 20, zIndex: 60 }}
         className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#17171F] px-3 py-2 text-xs font-semibold text-zinc-200 shadow-lg transition-colors hover:bg-white/10"

@@ -16,6 +16,7 @@ import TelemetryTab from '@/components/admin/TelemetryTab';
 import ContentCampaignsTab from '@/components/admin/campaigns/ContentCampaignsTab';
 import ClientsTab from '@/components/admin/clients/ClientsTab';
 import LaunchesTab from '@/components/admin/launches/LaunchesTab';
+import SupportTab from '@/components/admin/support/SupportTab';
 import StorageTab from '@/components/admin/storage/StorageTab';
 import ContentCreatorTab from '@/components/admin/campaigns/ContentCreatorTab';
 import { useAuth } from '@/context/AuthContext';
@@ -127,6 +128,7 @@ const AdminPanel: React.FC = () => {
       {activeTab === 'content_campaigns' && <ContentCampaignsTab />}
 
       {/* Lanzamientos: vendedor en solo lectura, sin acciones */}
+      {activeTab === 'support' && <SupportTab />}
       {activeTab === 'launches' && <LaunchesTab readOnly={!isAdmin} />}
 
     </AdminLayout>

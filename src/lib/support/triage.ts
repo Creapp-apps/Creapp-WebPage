@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto';
-
 export type Triage = {
   branch: 'contenido' | 'software' | 'comercial' | 'ambiguo';
   intent: 'reporte' | 'consulta_estado' | 'faq';
@@ -29,7 +27,7 @@ const CLOSE = 'FIN_MENSAJE_CLIENTE>>>';
 
 // Encierra texto no confiable en un bloque con token aleatorio por llamada.
 export function wrapUntrusted(text: string): string {
-  const token = randomBytes(8).toString('hex');
+  const token = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
   let clean = String(text ?? '');
   // Elimina marcadores y el token hasta que no quede ninguno (evita reconstrucción por anidado).
   const bad = [OPEN, CLOSE, token];
