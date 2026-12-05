@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './splash.css';
 
 type Accent = { color: string; deep: string; bg: string };
 type Props = { ready: boolean; accent: Accent | null; onDone: () => void };
