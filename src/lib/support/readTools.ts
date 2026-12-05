@@ -39,7 +39,7 @@ export function createReadTools(supabase: SupabaseLike, clientId: string): ReadT
     })());
 
   const jobs = async (): Promise<Row[]> => {
-    const { data } = await supabase.from('content_jobs').select('id, title, client_id').eq('client_id', clientId);
+    const { data } = await supabase.from('content_jobs').select('id, title, client_id, job_id_motor').eq('client_id', clientId);
     return (data ?? []).filter((r) => r.client_id === clientId);
   };
 
@@ -60,7 +60,7 @@ export function createReadTools(supabase: SupabaseLike, clientId: string): ReadT
       const matches = (await jobs()).filter((j) => norm(String(j.title ?? '')).includes(q));
       if (matches.length !== 1) return null;
       const job = matches[0];
-      const mine = (await posts()).filter((p) => p.job_id === job.id);
+      const mine = (await posts()).filter((p) => p.job_id === job.job_id_motor);
       const p = mine.sort((a, b) => String(b.scheduled_at).localeCompare(String(a.scheduled_at)))[0];
       return {
         title: job.title,
@@ -83,7 +83,7 @@ export function createReadTools(supabase: SupabaseLike, clientId: string): ReadT
     async getNextPublication() {
       const now = Date.now();
       const js = await jobs();
-      const titles = new Map(js.map((j) => [j.id, j.title as string]));
+      const titles = new Map(js.map((j) => [j.job_id_motor, j.title as string]));
       const next = (await posts())
         .filter((p) => p.scheduled_at && Date.parse(p.scheduled_at) > now && p.status !== 'published' && p.status !== 'cancelled')
         .sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at))[0];

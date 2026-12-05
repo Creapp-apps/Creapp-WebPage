@@ -21,9 +21,9 @@ const future = (d: number) => new Date(Date.now() + d * 864e5).toISOString();
 const db = {
   clients: [{ id: 'A', slug: 'a' }, { id: 'B', slug: 'b' }],
   content_jobs: [
-    { id: 'j1', client_id: 'A', title: 'Reel 3 mate' },
-    { id: 'j2', client_id: 'A', title: 'Reel 3 playa' },
-    { id: 'j3', client_id: 'B', title: 'Reel otro' },
+    { id: 'u1', job_id_motor: 'j1', client_id: 'A', title: 'Reel 3 mate' },
+    { id: 'u2', job_id_motor: 'j2', client_id: 'A', title: 'Reel 3 playa' },
+    { id: 'u3', job_id_motor: 'j3', client_id: 'B', title: 'Reel otro' },
   ],
   scheduled_posts: [
     { job_id: 'j1', client_id: 'a', status: 'scheduled', scheduled_at: future(5), platform: 'instagram' },
