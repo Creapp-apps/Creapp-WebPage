@@ -69,4 +69,14 @@ test('responder: casos de seguridad', async () => {
   // (j)
   r = await createResponder(ai(OK).a).decide({ ...base, autonomy: 'level4' as any, triage: triage(), tools: tools() });
   assert.equal(r.mode, 'none');
+  // (k)
+  r = await createResponder(ai('Tu Reel 3 sale en 1 dia.').a).decide({ ...base, triage: triage(), tools: tools() });
+  assert.equal(r.mode, 'none');
+  // (l)
+  const two = { ...tools(), getNextPublication: async () => null, getCampaignStatus: async () => [
+    { title: 'A', month: null, status: 'sábado 12 de diciembre, 10:00' },
+    { title: 'B', month: null, status: 'domingo 13 de diciembre, 15:00' },
+  ] };
+  r = await createResponder(ai('Sale el sábado a las 15:00.').a).decide({ ...base, triage: triage(), tools: two });
+  assert.equal(r.mode, 'none');
 });

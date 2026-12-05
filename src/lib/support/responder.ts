@@ -35,7 +35,14 @@ const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
 
 type Facts = { dates: Set<string>; times: Set<string>; weekdays: Set<string>; pairs: Set<string>; relative: boolean };
 const newFacts = (): Facts => ({ dates: new Set(), times: new Set(), weekdays: new Set(), pairs: new Set(), relative: false });
-const addPairs = (f: Facts) => { for (const d of f.dates) for (const t of f.times) f.pairs.add(`${d}|${t}`); };
+const addPairs = (f: Facts) => {
+  for (const t of f.times) {
+    for (const d of f.dates) f.pairs.add(`${d}|${t}`);
+    for (const w of f.weekdays) f.pairs.add(`w:${w}|${t}`);
+  }
+};
+const ISO_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+const parseIso = (v: string) => new Date(v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'));
 
 function addDate(f: Facts, d: Date) {
   if (Number.isNaN(d.getTime())) return;
@@ -50,7 +57,9 @@ function addDate(f: Facts, d: Date) {
   f.times.add(t1);
   f.pairs.add(`${d1}|${t1}`);
   const wd = String(p.weekday).toLowerCase();
-  f.weekdays.add(EN_WEEKDAY[wd] ?? strip(wd));
+  const w1 = EN_WEEKDAY[wd] ?? strip(wd);
+  f.weekdays.add(w1);
+  f.pairs.add(`w:${w1}|${t1}`);
 }
 const EN_WEEKDAY: Record<string, string> = { sunday: 'domingo', monday: 'lunes', tuesday: 'martes', wednesday: 'miercoles', thursday: 'jueves', friday: 'viernes', saturday: 'sabado' };
 
@@ -63,14 +72,14 @@ function extractClaims(text: string, into: Facts) {
   t = t.replace(new RegExp(`\\b(\\d{1,2}) de (${MONTHS.join('|')})\\b`, 'g'), (_m, d, mo) => (into.dates.add(`${Number(d)}-${MONTHS.indexOf(mo) + 1}`), ' '));
   t = t.replace(/\b(?:a las|las)\s+(\d{1,2})\b(?!\s*(?:de|\/|:))/g, (_m, h) => (into.times.add(`${Number(h)}:00`), ' '));
   t = t.replace(/\b(\d{1,2})\s?(?:hs|h)\b/g, (_m, h) => (into.times.add(`${Number(h)}:00`), ' '));
-  if (/\b(hoy|manana|pasado manana|esta semana|proxima semana|la semana que viene|en \d+ (dias|horas|semanas))\b/.test(t)) into.relative = true;
+  if (/\b(hoy|ayer|manana|pasado manana|esta (semana|tarde|noche|manana)|(el |la )?(proximo|proxima) (dia|semana|mes|lunes|martes|miercoles|jueves|viernes|sabado|domingo)|la semana que viene|el mes que viene|(en|dentro de) (unos|unas|\d+) (dia|hora|semana|minuto|mes)(s|es)?|en un rato|en breve|mas tarde|pronto)\b/.test(t)) into.relative = true;
   for (const w of WEEKDAYS) if (new RegExp(`\\b${w}\\b`).test(t)) into.weekdays.add(w);
 }
 
 function walk(v: unknown, f: Facts) {
   if (v instanceof Date) return addDate(f, v);
   if (typeof v === 'string') {
-    if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return addDate(f, new Date(v));
+    if (ISO_RE.test(v)) return addDate(f, parseIso(v));
     const tmp = newFacts();
     extractClaims(v, tmp);
     addPairs(tmp);
@@ -94,6 +103,7 @@ export function claimsAreBacked(text: string, toolResults: ToolResult[]): boolea
   for (const d of claims.dates) if (!data.dates.has(d)) return false;
   for (const t of claims.times) if (!data.times.has(t)) return false;
   for (const w of claims.weekdays) if (!data.weekdays.has(w)) return false;
+  if (data.weekdays.size > 1 && !claims.dates.size) for (const w of claims.weekdays) for (const t of claims.times) if (!data.pairs.has(`w:${w}|${t}`)) return false;
   if (data.dates.size > 1) for (const d of claims.dates) for (const t of claims.times) if (!data.pairs.has(`${d}|${t}`)) return false;
   return true;
 }
@@ -107,7 +117,7 @@ const fmtDate = (d: Date) => {
   return `${wd} ${day} de ${MONTHS[mon - 1]}, ${h.padStart(2, '0')}:${m}`;
 };
 const humanize = (v: unknown): unknown =>
-  v instanceof Date ? fmtDate(v) : Array.isArray(v) ? v.map(humanize) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, humanize(x)])) : v;
+  v instanceof Date ? fmtDate(v) : typeof v === 'string' && ISO_RE.test(v) ? fmtDate(parseIso(v)) : Array.isArray(v) ? v.map(humanize) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, humanize(x)])) : v;
 
 const RULES = `Reglas: respondé en español rioplatense, corto, estilo WhatsApp, cálido. Usá SOLO hechos que estén en los DATOS. Nunca prometas plazos, precios ni soluciones. No uses hoy/mañana/semana; escribí siempre la fecha completa. Si los datos no alcanzan, bajá la confianza. Respondé solo JSON: {"text":"...","confidence":0..1}.`;
 
@@ -115,7 +125,7 @@ const LABEL: Record<string, string> = { getNextPublication: 'próxima publicaci�
 const wrapTitles = (v: unknown, k = ''): unknown =>
   typeof v === 'string' ? (k === 'title' ? wrapUntrusted(v) : v) : Array.isArray(v) ? v.map((x) => wrapTitles(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, wrapTitles(x, kk)])) : v;
 
-const PROMISE = /\$\s?[\d.,]*|us\$|€|\b(?:usd|pesos|te prometo|garantizamos|solucionamos|te aseguro)\b/g;
+const PROMISE = /\$\s?[\d.,]*|us\$|€|\b(?:usd|ars|pesos|dolares|euros|gratis|te prometo|prometemos|te garantizo|garantizamos|solucionamos|solucionaremos|lo resolvemos|te aseguro|te aseguramos)\b/g;
 function promiseOrPrice(text: string, results: ToolResult[]): boolean {
   const hay = strip(JSON.stringify(results.map((r) => r.data)));
   return (strip(text).match(PROMISE) ?? ([] as string[])).some((m) => !hay.includes(m.trim()));
