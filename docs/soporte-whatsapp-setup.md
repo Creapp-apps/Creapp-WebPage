@@ -21,11 +21,13 @@ Aplicar en este orden, en el SQL editor:
 1. `20261205120000_support_tickets.sql`
 2. `20261205130000_support_autonomy_kb.sql`
 3. `20261205135000_support_messages_phone.sql`
-4. `20261205140000_*` (cuando llegue la Tarea 14; todavía no existe)
+4. `20261205140000_support_ai_runs.sql`
 
 ## 3. Variables en Vercel [USUARIO]
 
 Nuevas: `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `GEMINI_API_KEY`.
+Opcionales (modo sombra, apagado por defecto): `SUPPORT_SHADOW_ENABLED=true`, `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` (default `deepseek-flash`).
+Privacidad: DeepSeek procesa en servidores en China. Solo se invoca si el interruptor está en `true`, hay clave y el cliente tiene `shadow_ok = true` en `support_client_settings`; nunca para números desconocidos. Su salida solo se graba en `support_ai_runs` y jamás afecta la respuesta al cliente.
 Ya existentes (verificar): `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`.
 
 Después de cargarlas, **redeploy** (las variables no se aplican a deploys ya hechos).

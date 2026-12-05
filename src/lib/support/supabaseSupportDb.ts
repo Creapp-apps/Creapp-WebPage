@@ -159,6 +159,25 @@ export function createSupabaseSupportDb(supabase: Sb): SupportDb {
       };
     },
 
+    async recordAiRun(run) {
+      try {
+        await supabase.from('support_ai_runs').insert({
+          ticket_id: run.ticketId && UUID_RE.test(run.ticketId) ? run.ticketId : null,
+          message_id: run.messageId && UUID_RE.test(run.messageId) ? run.messageId : null,
+          model: run.model,
+          role: run.role,
+          output: run.output,
+          latency_ms: run.latencyMs,
+          input_tokens: run.inputTokens,
+          output_tokens: run.outputTokens,
+          ok: run.ok,
+          error: run.error,
+        });
+      } catch {
+        /* best effort */
+      }
+    },
+
     async loadKb(clientId): Promise<KbEntry[]> {
       if (!UUID_RE.test(clientId)) return [];
       const { data, error } = await supabase

@@ -12,6 +12,7 @@ import { createWaClient } from '../../src/lib/support/waClient.js';
 import { createGeminiTriageAi, createGeminiResponderAi } from '../../src/lib/support/aiTriage.js';
 import { createResponder } from '../../src/lib/support/responder.js';
 import { createReadTools } from '../../src/lib/support/readTools.js';
+import { createDeepseekClassifier } from '../../src/lib/support/deepseekTriage.js';
 import { processIncoming } from '../../src/lib/support/processMessage.js';
 import { createSupabaseSupportDb } from '../../src/lib/support/supabaseSupportDb.js';
 
@@ -49,14 +50,28 @@ export default async function handler(req, res) {
 
   // Deps antes de responder 200: si falta config, 500 y Meta reintenta.
   let deps;
+  const pendingShadow: Promise<void>[] = [];
   try {
     const token = process.env.WHATSAPP_TOKEN;
     const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
     const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY;
     if (!token || !phoneNumberId || !apiKey) throw new Error('missing_config');
     const supabase = serviceClient();
+    const db = createSupabaseSupportDb(supabase);
+    // Sombra apagado por defecto: requiere interruptor + clave (y shadow_ok por cliente).
+    const dsKey = process.env.DEEPSEEK_API_KEY;
+    const shadow =
+      process.env.SUPPORT_SHADOW_ENABLED === 'true' && dsKey
+        ? {
+            ai: createDeepseekClassifier({ apiKey: dsKey, model: process.env.DEEPSEEK_MODEL || undefined }),
+            primaryModel: 'gemini-3.6-flash',
+            record: (run) => db.recordAiRun!(run),
+            track: (p: Promise<void>) => void pendingShadow.push(p),
+          }
+        : undefined;
     deps = {
-      db: createSupabaseSupportDb(supabase),
+      shadow,
+      db,
       wa: createWaClient({ token, phoneNumberId }),
       ai: createGeminiTriageAi({ apiKey }),
       responder: createResponder(createGeminiResponderAi({ apiKey })),
@@ -79,6 +94,10 @@ export default async function handler(req, res) {
           } catch (e: any) {
             console.error('[support-webhook] fallo', last4(msg.from), e?.name ?? 'error');
           }
+        }
+        // Mantener vivo el sombra (acotado a 20 s); sus errores solo se registran.
+        if (pendingShadow.length) {
+          await Promise.race([Promise.allSettled(pendingShadow), new Promise((r) => setTimeout(r, 20_000))]);
         }
       } catch (e: any) {
         console.error('[support-webhook] fallo general:', e?.name ?? 'error');

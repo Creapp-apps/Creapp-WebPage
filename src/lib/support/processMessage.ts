@@ -3,6 +3,7 @@ import { buildTriagePrompt, type ClientContext, type Triage } from './triage.js'
 import { ACK_TEXT, CLARIFY_TEXT, decideNext, isWindowOpen, type TicketStatus } from './ticketFlow.js';
 import type { WaClient } from './waClient.js';
 import type { TriageAi } from './aiTriage.js';
+import { runWithShadow, type AiRun, type ShadowClassifier } from './shadowRun.js';
 import type { ReadTools } from './readTools.js';
 import type { Autonomy, KbEntry, Responder } from './responder.js';
 
@@ -46,6 +47,8 @@ export type SupportDb = {
   uploadMedia(path: string, data: Uint8Array, mime: string): Promise<void>;
   loadSettings(clientId: string): Promise<{ autonomy: Autonomy; confidenceThreshold: number; shadowOk: boolean }>;
   loadKb(clientId: string): Promise<KbEntry[]>;
+  /** Best effort: nunca lanza. */
+  recordAiRun?(run: AiRun): Promise<void>;
 };
 
 export type ProcessDeps = {
@@ -55,6 +58,13 @@ export type ProcessDeps = {
   responder: Responder;
   makeTools: (clientId: string) => ReadTools;
   now: () => Date;
+  /** Opcional: modo sombra. Ausente = comportamiento idéntico al anterior. */
+  shadow?: {
+    ai: ShadowClassifier;
+    primaryModel?: string;
+    record(run: AiRun): Promise<void>;
+    track(p: Promise<void>): void;
+  };
 };
 
 const EMPTY_CTX: ClientContext = { clientName: 'cliente sin registrar', campaigns: [], recentPieces: [], apps: [] };
@@ -144,7 +154,25 @@ export async function processIncoming(
     try {
       const ctx = clientId ? await db.loadClientContext(clientId) : EMPTY_CTX;
       const history = await db.recentHistory(ticket.id);
-      triage = await ai.classify(buildTriagePrompt(ctx, history, text));
+      const prompt = buildTriagePrompt(ctx, history, text);
+      if (deps.shadow) {
+        // Privacidad fail-closed: sombra solo para cliente conocido con shadow_ok.
+        let shadowOk = false;
+        if (clientId) {
+          try {
+            shadowOk = (await db.loadSettings(clientId)).shadowOk === true;
+          } catch {
+            shadowOk = false;
+          }
+        }
+        triage = await runWithShadow(ai, shadowOk ? deps.shadow.ai : null, prompt, deps.shadow.record, {
+          primaryModel: deps.shadow.primaryModel,
+          ticketId: ticket.id,
+          track: deps.shadow.track,
+        });
+      } else {
+        triage = await ai.classify(prompt);
+      }
     } catch (e) {
       console.error('[support] triage failed:', e instanceof Error ? e.name : 'error');
       triage = null; // un fallo de IA no impide el ticket
