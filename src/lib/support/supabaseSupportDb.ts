@@ -30,7 +30,7 @@ export function createSupabaseSupportDb(supabase: Sb): SupportDb {
     },
 
     async insertMessageIfNew(msg: IncomingMessage) {
-      // ticket_id queda nulo hasta appendMessage (migración 20261205140000).
+      // ticket_id queda nulo hasta appendMessage (migración 20261205135000).
       const { error } = await supabase.from('support_messages').insert({
         wa_message_id: msg.waMessageId,
         direction: 'in',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGeminiTriageAi } from './aiTriage';
+import { createGeminiTriageAi } from './aiTriage.js';
 
 test('transcribe envía audio inline con mime base y devuelve el texto', async () => {
   let args: any;

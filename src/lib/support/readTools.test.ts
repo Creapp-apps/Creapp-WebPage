@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createReadTools, type SupabaseLike } from './readTools';
+import { createReadTools, type SupabaseLike } from './readTools.js';
 
 function fake(db: Record<string, any[]>): SupabaseLike {
   return {

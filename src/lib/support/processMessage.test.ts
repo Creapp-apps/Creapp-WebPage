@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { processIncoming, type SupportDb, type TicketRow } from './processMessage';
-import { ACK_TEXT } from './ticketFlow';
-import type { IncomingMessage } from './waWebhook';
-import type { Triage } from './triage';
+import { processIncoming, type SupportDb, type TicketRow } from './processMessage.js';
+import { ACK_TEXT } from './ticketFlow.js';
+import type { IncomingMessage } from './waWebhook.js';
+import type { Triage } from './triage.js';
 
 const NOW = new Date('2026-12-05T12:00:00Z');
 const triage: Triage = {

@@ -1,9 +1,9 @@
 // Respondedor autónomo. Regla de oro: nunca texto sin respaldo. Solo habla de
 // datos que devolvieron las herramientas de lectura (lista cerrada, elegida por
 // reglas, no por el modelo) o de FAQ aprobadas, y verifica fechas/horas.
-import { AiError, type ResponderAi } from './aiTriage';
-import type { ReadTools, ToolResult } from './readTools';
-import { wrapUntrusted, type Triage } from './triage';
+import { AiError, type ResponderAi } from './aiTriage.js';
+import type { ReadTools, ToolResult } from './readTools.js';
+import { wrapUntrusted, type Triage } from './triage.js';
 
 export type { ResponderAi };
 export type Autonomy = 'solo_ticket' | 'borrador' | 'auto_datos' | 'auto_datos_faq';

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { parseTriage, type Triage } from './triage';
+import { parseTriage, type Triage } from './triage.js';
 
 export type TriageAi = {
   transcribe(audio: Uint8Array, mimeType: string): Promise<string>;

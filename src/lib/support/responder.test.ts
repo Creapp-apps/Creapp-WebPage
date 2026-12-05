@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createResponder, type ResponderAi } from './responder';
-import type { ReadTools } from './readTools';
-import type { Triage } from './triage';
+import { createResponder, type ResponderAi } from './responder.js';
+import type { ReadTools } from './readTools.js';
+import type { Triage } from './triage.js';
 
 const triage = (o: Partial<Triage> = {}): Triage => ({
   branch: 'contenido', intent: 'consulta_estado', summary: 's', structured: { what: 'w' },

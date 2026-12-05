@@ -1,4 +1,4 @@
-import type { Triage } from './triage';
+import type { Triage } from './triage.js';
 
 export type TicketStatus = 'recopilando' | 'nuevo' | 'incompleto' | 'en_curso' | 'resuelto';
 export type TicketState = {

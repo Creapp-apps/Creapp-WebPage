@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   ACK_TEXT, CLARIFY_TEXT, decideNext, isWindowOpen, shouldFinalize,
   type TicketState,
-} from './ticketFlow';
-import type { Triage } from './triage';
+} from './ticketFlow.js';
+import type { Triage } from './triage.js';
 
 const t0 = new Date('2026-12-05T10:00:00Z');
 const tri = (missingInfo: string[]): Triage => ({

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createWaClient, WaMediaError } from './waClient'
+import { createWaClient, WaMediaError } from './waClient.js'
 
 const TOKEN = 'SECRET_TOKEN_123'
 

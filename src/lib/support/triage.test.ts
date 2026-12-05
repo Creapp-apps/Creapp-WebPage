@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTriage, wrapUntrusted, buildTriagePrompt } from './triage';
+import { parseTriage, wrapUntrusted, buildTriagePrompt } from './triage.js';
 
 const valid = {
   branch: 'contenido',

@@ -1,10 +1,10 @@
-import type { IncomingMessage } from './waWebhook';
-import { buildTriagePrompt, type ClientContext, type Triage } from './triage';
-import { ACK_TEXT, CLARIFY_TEXT, decideNext, isWindowOpen, type TicketStatus } from './ticketFlow';
-import type { WaClient } from './waClient';
-import type { TriageAi } from './aiTriage';
-import type { ReadTools } from './readTools';
-import type { Autonomy, KbEntry, Responder } from './responder';
+import type { IncomingMessage } from './waWebhook.js';
+import { buildTriagePrompt, type ClientContext, type Triage } from './triage.js';
+import { ACK_TEXT, CLARIFY_TEXT, decideNext, isWindowOpen, type TicketStatus } from './ticketFlow.js';
+import type { WaClient } from './waClient.js';
+import type { TriageAi } from './aiTriage.js';
+import type { ReadTools } from './readTools.js';
+import type { Autonomy, KbEntry, Responder } from './responder.js';
 
 export const MAX_PER_HOUR = 30;
 
