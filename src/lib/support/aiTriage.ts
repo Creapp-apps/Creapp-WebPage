@@ -68,3 +68,36 @@ export function createGeminiTriageAi(opts: { apiKey: string; model?: string; cli
     },
   };
 }
+
+export type ResponderAi = {
+  compose(prompt: string): Promise<{ text: string; confidence: number } | null>;
+};
+
+export function createGeminiResponderAi(opts: { apiKey: string; model?: string; client?: GenAiLike }): ResponderAi {
+  const client: GenAiLike = opts.client ?? (new GoogleGenAI({ apiKey: opts.apiKey }) as unknown as GenAiLike);
+  const model = opts.model ?? DEFAULT_MODEL;
+  return {
+    async compose(prompt) {
+      let text: string;
+      try {
+        const res = await client.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        });
+        text = res.text ?? '';
+      } catch (e) {
+        throw new AiError('Falló la redacción de la respuesta', e);
+      }
+      try {
+        const j = JSON.parse(text);
+        if (typeof j?.text !== 'string' || !j.text.trim()) return null;
+        const c = Number(j.confidence);
+        if (!Number.isFinite(c)) return null;
+        return { text: j.text.trim(), confidence: Math.min(1, Math.max(0, c)) };
+      } catch {
+        return null;
+      }
+    },
+  };
+}
