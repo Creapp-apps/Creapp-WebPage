@@ -11,7 +11,7 @@ const triage: Triage = {
   structured: { what: 'x' }, urgency: 'baja', repoTarget: null, missingInfo: [],
 };
 
-function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows?: boolean; sendThrows?: boolean } = {}) {
+function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows?: boolean; sendThrows?: boolean; countThrows?: boolean } = {}) {
   const known = opts.known ?? true;
   const tickets: (TicketRow & Record<string, unknown>)[] = [];
   const seen = new Set<string>();
@@ -34,7 +34,7 @@ function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows
     recordOutbound: async () => {},
     loadClientContext: async () => ({ clientName: 'C', campaigns: [], recentPieces: [], apps: [] }),
     recentHistory: async () => [],
-    countRecentFromPhone: async () => 1,
+    countRecentFromPhone: async () => { if (opts.countThrows) throw new Error('count down'); return 1; },
     uploadMedia: async () => {},
     loadSettings: async () => ({ autonomy: 'auto_datos_faq', confidenceThreshold: 0.8, shadowOk: false }),
     loadKb: async () => [],
@@ -105,4 +105,10 @@ test('sendText falla: devuelve processed y el ticket quedó actualizado', async 
   const s = setup({ sendThrows: true });
   assert.equal((await processIncoming(base, s.deps)).status, 'processed');
   assert.equal(s.tickets[0].summary, 's');
+});
+
+test('countRecentFromPhone falla: libera el mensaje y relanza', async () => {
+  const s = setup({ countThrows: true });
+  await assert.rejects(processIncoming(base, s.deps), /count down/);
+  assert.equal(s.calls.released, 1);
 });

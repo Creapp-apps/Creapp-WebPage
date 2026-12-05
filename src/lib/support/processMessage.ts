@@ -68,9 +68,18 @@ export async function processIncoming(
   if (!(await db.insertMessageIfNew(msg))) return { status: 'duplicate' };
 
   const nowD = now();
-  if ((await db.countRecentFromPhone(msg.from, nowD.getTime() - 3_600_000)) > MAX_PER_HOUR) {
-    return { status: 'rate_limited' };
+  let recent: number;
+  try {
+    recent = await db.countRecentFromPhone(msg.from, nowD.getTime() - 3_600_000);
+  } catch (e) {
+    try {
+      await db.releaseMessage(msg.waMessageId);
+    } catch {
+      /* best effort */
+    }
+    throw e;
   }
+  if (recent > MAX_PER_HOUR) return { status: 'rate_limited' };
 
   let clientId: string | null = null;
   let ticket: TicketRow;
@@ -207,15 +216,21 @@ export async function processIncoming(
   }
 
   // Estado persistido antes de enviar.
-  if (ticketPatch) await db.updateTicket(ticket.id, ticketPatch);
+  if (ticketPatch) {
+    try {
+      await db.updateTicket(ticket.id, ticketPatch);
+    } catch (e) {
+      console.error('[support] updateTicket failed:', e instanceof Error ? e.name : 'error');
+    }
+  }
 
   if (reply && windowOpen) {
     try {
       const sentMsg = await wa.sendText(msg.from, reply);
       try {
         await db.recordOutbound(ticket.id, sentMsg.waMessageId, reply);
-      } catch {
-        /* best effort */
+      } catch (e) {
+        console.error('[support] recordOutbound failed:', e instanceof Error ? e.name : 'error');
       }
     } catch (e) {
       try {
