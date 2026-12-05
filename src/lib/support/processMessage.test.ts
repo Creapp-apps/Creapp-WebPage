@@ -11,24 +11,27 @@ const triage: Triage = {
   structured: { what: 'x' }, urgency: 'baja', repoTarget: null, missingInfo: [],
 };
 
-function setup(opts: { known?: boolean; transcribeThrows?: boolean } = {}) {
+function setup(opts: { known?: boolean; transcribeThrows?: boolean; createThrows?: boolean; sendThrows?: boolean } = {}) {
   const known = opts.known ?? true;
   const tickets: (TicketRow & Record<string, unknown>)[] = [];
   const seen = new Set<string>();
   const messages: Record<string, Record<string, unknown>> = {};
   const sent: string[] = [];
-  const calls = { makeTools: 0, decide: 0 };
+  const calls = { makeTools: 0, decide: 0, released: 0 };
   const db: SupportDb = {
     findNumber: async () => (known ? { client_id: 'c1' } : null),
     insertMessageIfNew: async (m) => (seen.has(m.waMessageId) ? false : (seen.add(m.waMessageId), true)),
     openTicketFor: async () => tickets[0] ?? null,
     createTicket: async (i) => {
+      if (opts.createThrows) throw new Error('db down');
       const t = { id: 't1', status: 'recopilando' as const, clarifications_asked: 0, ...i };
       tickets.push(t);
       return t;
     },
     updateTicket: async (_id, p) => void Object.assign(tickets[0], p),
     appendMessage: async (id, p) => void (messages[id] = { ...messages[id], ...p }),
+    releaseMessage: async (id) => void (calls.released++, seen.delete(id)),
+    recordOutbound: async () => {},
     loadClientContext: async () => ({ clientName: 'C', campaigns: [], recentPieces: [], apps: [] }),
     recentHistory: async () => [],
     countRecentFromPhone: async () => 1,
@@ -40,7 +43,11 @@ function setup(opts: { known?: boolean; transcribeThrows?: boolean } = {}) {
     db,
     wa: {
       downloadMedia: async () => ({ data: new Uint8Array([1]), mimeType: 'audio/ogg' }),
-      sendText: async (_to: string, b: string) => (sent.push(b), { waMessageId: 'o' }),
+      sendText: async (_to: string, b: string) => {
+        if (opts.sendThrows) throw new Error('meta 500');
+        sent.push(b);
+        return { waMessageId: 'o' };
+      },
     },
     ai: {
       transcribe: async () => { if (opts.transcribeThrows) throw new Error('boom'); return 'hola'; },
@@ -86,4 +93,16 @@ test('número desconocido: client_id nulo, acuse genérico, sin tools ni respond
   assert.deepEqual(s.sent, [ACK_TEXT]);
   assert.equal(s.calls.makeTools, 0);
   assert.equal(s.calls.decide, 0);
+});
+
+test('createTicket falla: libera el mensaje y relanza', async () => {
+  const s = setup({ createThrows: true });
+  await assert.rejects(processIncoming(base, s.deps), /db down/);
+  assert.equal(s.calls.released, 1);
+});
+
+test('sendText falla: devuelve processed y el ticket quedó actualizado', async () => {
+  const s = setup({ sendThrows: true });
+  assert.equal((await processIncoming(base, s.deps)).status, 'processed');
+  assert.equal(s.tickets[0].summary, 's');
 });

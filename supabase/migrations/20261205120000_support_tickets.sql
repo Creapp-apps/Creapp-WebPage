@@ -36,6 +36,9 @@ create table if not exists public.support_tickets (
 create index if not exists support_tickets_phone_status_idx
   on public.support_tickets (phone, status);
 
+create unique index if not exists support_tickets_one_open_per_phone
+  on public.support_tickets (phone) where status in ('recopilando','nuevo','en_curso');
+
 -- 3. Mensajes
 create table if not exists public.support_messages (
   id uuid primary key default gen_random_uuid(),

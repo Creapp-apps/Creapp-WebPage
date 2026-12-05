@@ -1,6 +1,6 @@
 import type { IncomingMessage } from './waWebhook';
 import { buildTriagePrompt, type ClientContext, type Triage } from './triage';
-import { ACK_TEXT, decideNext, isWindowOpen, type TicketStatus } from './ticketFlow';
+import { ACK_TEXT, CLARIFY_TEXT, decideNext, isWindowOpen, type TicketStatus } from './ticketFlow';
 import type { WaClient } from './waClient';
 import type { TriageAi } from './aiTriage';
 import type { ReadTools } from './readTools';
@@ -10,6 +10,13 @@ export const MAX_PER_HOUR = 30;
 
 export const MEDIA_FAIL_TEXT =
   'No pudimos abrir el archivo que nos mandaste. ¿Podés contarnos por texto qué está pasando?';
+
+export class DuplicateOpenTicketError extends Error {
+  constructor() {
+    super('open ticket already exists for phone');
+    this.name = 'DuplicateOpenTicketError';
+  }
+}
 
 export type TicketRow = {
   id: string;
@@ -24,10 +31,15 @@ export type SupportDb = {
   /** Registra el mensaje crudo; false si wa_message_id ya existía. */
   insertMessageIfNew(msg: IncomingMessage): Promise<boolean>;
   openTicketFor(phone: string): Promise<TicketRow | null>;
+  /** Lanza DuplicateOpenTicketError si ya hay un ticket abierto para el teléfono. */
   createTicket(input: { client_id: string | null; phone: string; last_client_message_at: Date }): Promise<TicketRow>;
   updateTicket(id: string, patch: Record<string, unknown>): Promise<void>;
   /** Completa el mensaje ya insertado (ticket_id, transcript, media_path, processing_error...). */
   appendMessage(waMessageId: string, patch: Record<string, unknown>): Promise<void>;
+  /** Borra la fila de dedupe para que el reintento del webhook reprocese el mensaje. */
+  releaseMessage(waMessageId: string): Promise<void>;
+  /** Registra una respuesta saliente (direction 'out', kind 'text'). */
+  recordOutbound(ticketId: string, waMessageId: string, body: string): Promise<void>;
   loadClientContext(clientId: string): Promise<ClientContext>;
   recentHistory(ticketId: string): Promise<string[]>;
   countRecentFromPhone(phone: string, sinceMs: number): Promise<number>;
@@ -60,41 +72,61 @@ export async function processIncoming(
     return { status: 'rate_limited' };
   }
 
-  const num = await db.findNumber(msg.from);
-  const clientId = num?.client_id ?? null;
-
-  let ticket = await db.openTicketFor(msg.from);
-  const created = !ticket;
-  if (!ticket) {
-    ticket = await db.createTicket({ client_id: clientId, phone: msg.from, last_client_message_at: msg.timestamp });
-  } else {
-    await db.updateTicket(ticket.id, { last_client_message_at: msg.timestamp });
-  }
-
-  // Media: nunca bloquea la creación del ticket.
+  let clientId: string | null = null;
+  let ticket: TicketRow;
+  let created = false;
   let text = msg.text ?? '';
   let mediaFailed = false;
-  const patch: Record<string, unknown> = { ticket_id: ticket.id };
-  if (msg.kind !== 'text' && msg.mediaId) {
-    try {
-      const media = await wa.downloadMedia(msg.mediaId);
-      const path = `${ticket.id}/${msg.waMessageId}`;
-      await db.uploadMedia(path, media.data, media.mimeType);
-      patch.media_path = path;
-      if (msg.kind === 'audio') {
-        const transcript = await ai.transcribe(media.data, media.mimeType);
-        patch.transcript = transcript;
-        text = transcript;
+  try {
+    const num = await db.findNumber(msg.from);
+    clientId = num?.client_id ?? null;
+
+    let existing = await db.openTicketFor(msg.from);
+    if (!existing) {
+      try {
+        existing = await db.createTicket({ client_id: clientId, phone: msg.from, last_client_message_at: msg.timestamp });
+        created = true;
+      } catch (e) {
+        if (!(e instanceof DuplicateOpenTicketError)) throw e;
+        existing = await db.openTicketFor(msg.from);
+        if (!existing) throw e;
       }
-    } catch (e) {
-      mediaFailed = true;
-      patch.processing_error = e instanceof Error ? e.message : String(e);
     }
+    if (!created) await db.updateTicket(existing.id, { last_client_message_at: msg.timestamp });
+    ticket = existing;
+
+    // Media: nunca bloquea la creación del ticket.
+    const patch: Record<string, unknown> = { ticket_id: ticket.id };
+    if (msg.kind !== 'text' && msg.mediaId) {
+      try {
+        const media = await wa.downloadMedia(msg.mediaId);
+        const path = `${ticket.id}/${msg.waMessageId}`;
+        await db.uploadMedia(path, media.data, media.mimeType);
+        patch.media_path = path;
+        if (msg.kind === 'audio') {
+          const transcript = await ai.transcribe(media.data, media.mimeType);
+          patch.transcript = transcript;
+          text = transcript;
+        }
+      } catch (e) {
+        mediaFailed = true;
+        patch.processing_error = e instanceof Error ? e.message : String(e);
+      }
+    }
+    await db.appendMessage(msg.waMessageId, patch);
+  } catch (e) {
+    // Falló antes de vincular el mensaje a un ticket: liberar para que Meta reintente.
+    try {
+      await db.releaseMessage(msg.waMessageId);
+    } catch {
+      /* best effort */
+    }
+    throw e;
   }
-  await db.appendMessage(msg.waMessageId, patch);
 
   const windowOpen = isWindowOpen(msg.timestamp, nowD);
   let reply: string | null = null;
+  let ticketPatch: Record<string, unknown> | null = null;
 
   if (mediaFailed) {
     reply = MEDIA_FAIL_TEXT;
@@ -104,53 +136,69 @@ export async function processIncoming(
       const ctx = clientId ? await db.loadClientContext(clientId) : EMPTY_CTX;
       const history = await db.recentHistory(ticket.id);
       triage = await ai.classify(buildTriagePrompt(ctx, history, text));
-    } catch {
+    } catch (e) {
+      console.error('[support] triage failed:', e instanceof Error ? e.name : 'error');
       triage = null; // un fallo de IA no impide el ticket
     }
 
     if (triage) {
+      const asked = ticket.clarifications_asked;
       const action = decideNext(
-        { status: ticket.status, clarificationsAsked: ticket.clarifications_asked, lastClientMessageAt: msg.timestamp },
+        { status: ticket.status, clarificationsAsked: asked, lastClientMessageAt: msg.timestamp },
         triage,
         nowD,
       );
       // decideNext no distingue el primer mensaje: el acuse solo si el ticket nació acá.
       reply = action.reply === ACK_TEXT && !created ? null : action.reply;
-      const ticketPatch: Record<string, unknown> = {
-        status: action.nextStatus,
-        clarifications_asked: action.clarificationsAsked,
+      ticketPatch = {
         summary: triage.summary,
         branch: triage.branch,
         intent: triage.intent,
         urgency: triage.urgency,
         repo_target: triage.repoTarget,
         structured: triage.structured,
+        draft_reply: null,
+        draft_meta: null,
       };
 
-      if (clientId && triage.intent !== 'reporte') {
-        const settings = await db.loadSettings(clientId);
-        const kb = await db.loadKb(clientId);
-        const decision = await responder.decide({
-          triage,
-          userText: text,
-          autonomy: settings.autonomy,
-          tools: makeTools(clientId),
-          kb,
-          threshold: settings.confidenceThreshold,
-        });
-        if (decision.mode === 'auto' && decision.text) {
-          reply = decision.text;
-        } else if (decision.mode === 'draft' && decision.text) {
-          ticketPatch.draft_reply = decision.text;
-          ticketPatch.draft_meta = {
-            usedTools: decision.usedTools,
-            kbIds: decision.kbIds,
-            confidence: decision.confidence,
-            reason: decision.reason,
-          };
+      if (clientId && triage.intent !== 'reporte' && triage.branch !== 'software') {
+        try {
+          const settings = await db.loadSettings(clientId);
+          const kb = await db.loadKb(clientId);
+          const decision = await responder.decide({
+            triage,
+            userText: text,
+            autonomy: settings.autonomy,
+            tools: makeTools(clientId),
+            kb,
+            threshold: settings.confidenceThreshold,
+          });
+          if (decision.mode === 'auto' && decision.text) {
+            reply = decision.text;
+          } else if (decision.mode === 'draft' && decision.text) {
+            ticketPatch.draft_reply = decision.text;
+            ticketPatch.draft_meta = {
+              usedTools: decision.usedTools,
+              kbIds: decision.kbIds,
+              confidence: decision.confidence,
+              reason: decision.reason,
+            };
+          }
+        } catch (e) {
+          console.error('[support] responder failed:', e instanceof Error ? e.name : 'error');
         }
       }
-      await db.updateTicket(ticket.id, ticketPatch);
+
+      // Solo avanzamos el flujo de aclaraciones si la pregunta realmente va a salir.
+      const advanced = action.clarificationsAsked > asked;
+      const clarifySent = reply === action.reply && reply === CLARIFY_TEXT && windowOpen;
+      if (advanced && !clarifySent) {
+        ticketPatch.status = 'recopilando';
+        ticketPatch.clarifications_asked = asked;
+      } else {
+        ticketPatch.status = action.nextStatus;
+        ticketPatch.clarifications_asked = action.clarificationsAsked;
+      }
     } else if (created) {
       reply = ACK_TEXT;
     }
@@ -158,6 +206,26 @@ export async function processIncoming(
     reply = ACK_TEXT;
   }
 
-  if (reply && windowOpen) await wa.sendText(msg.from, reply);
+  // Estado persistido antes de enviar.
+  if (ticketPatch) await db.updateTicket(ticket.id, ticketPatch);
+
+  if (reply && windowOpen) {
+    try {
+      const sentMsg = await wa.sendText(msg.from, reply);
+      try {
+        await db.recordOutbound(ticket.id, sentMsg.waMessageId, reply);
+      } catch {
+        /* best effort */
+      }
+    } catch (e) {
+      try {
+        await db.appendMessage(msg.waMessageId, {
+          processing_error: `send_error: ${e instanceof Error ? e.message : String(e)}`,
+        });
+      } catch {
+        /* best effort */
+      }
+    }
+  }
   return { status: 'processed' };
 }
