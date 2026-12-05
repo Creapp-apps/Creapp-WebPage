@@ -26,19 +26,23 @@ export async function getMyCampaigns(): Promise<PortalCampaign[]> {
     .order('created_at', { ascending: false });
   if (kErr) throw kErr;
   const campRows = (campaigns ?? []) as CampaignRow[];
-  if (campRows.length === 0) {
-    // Modo en vivo: el cliente no tiene content_campaigns pero sí scheduled_posts
-    // (ya publicó sin pasar por review). RLS devuelve solo las suyas. Ver spec §4.2.
-    // Ordenado asc (nulls last) + limit(1): detecta live (≥1 fila) y da el
-    // scheduled_at más temprano para el mes del header. Sin order, un cliente con
-    // >50 posts tomaría un mes arbitrario.
+
+  // Modo en vivo: campaña sintética desde scheduled_posts (RLS devuelve solo las del cliente).
+  // Ordenado asc (nulls last) + limit(1): detecta live (≥1 fila) y da el scheduled_at más
+  // temprano para el mes del header. Sin order, >50 posts tomarían un mes arbitrario.
+  const liveCampaign = async (): Promise<PortalCampaign | null> => {
     const { data: sp, error: spErr } = await sb
       .from('scheduled_posts').select('scheduled_at').order('scheduled_at', { ascending: true }).limit(1);
     if (spErr) throw spErr;
     const rows = (sp ?? []) as { scheduled_at: string | null }[];
-    if (rows.length === 0) return [];
+    if (rows.length === 0) return null;
     const c = client as ClientRow;
-    return [buildLiveCampaign({ name: c.name, logoUrl: c.logo_url, brandColors: c.brand_colors, brandFont: c.brand_font }, rows)];
+    return buildLiveCampaign({ name: c.name, logoUrl: c.logo_url, brandColors: c.brand_colors, brandFont: c.brand_font }, rows);
+  };
+
+  if (campRows.length === 0) {
+    const live = await liveCampaign();
+    return live ? [live] : [];
   }
 
   const { data: jobs, error: jErr } = await sb
@@ -61,7 +65,15 @@ export async function getMyCampaigns(): Promise<PortalCampaign[]> {
     approvals = (p.data ?? []) as ApprovalRow[];
   }
 
-  return campRows.map((camp) => {
+  // Una campaña cuyas piezas el equipo todavía no liberó al cliente (client_visible=false, RLS las oculta)
+  // llega acá con 0 jobs. Antes la más reciente ganaba igual y el portal quedaba en "Tu campaña se está
+  // preparando" aunque ya hubiera publicaciones programadas. Ahora: las vacías no se listan, y si la más
+  // reciente es una de ellas, el calendario en vivo (scheduled_posts) pasa al frente.
+  const withPieces = new Set(jobRows.map((j) => j.campaign_id));
+  const visibleCamps = campRows.filter((c) => withPieces.has(c.id));
+  const newestHidden = !withPieces.has(campRows[0].id);
+
+  const mapped = visibleCamps.map((camp) => {
     const cj = jobRows.filter((j) => j.campaign_id === camp.id);
     const set = new Set(cj.map((j) => j.id));
     return mapCampaign(
@@ -69,6 +81,11 @@ export async function getMyCampaigns(): Promise<PortalCampaign[]> {
       assets.filter((x) => set.has(x.job_id)), approvals.filter((x) => set.has(x.job_id)),
     );
   });
+  if (mapped.length === 0 || newestHidden) {
+    const live = await liveCampaign();
+    if (live) return [live, ...mapped];
+  }
+  return mapped;
 }
 
 /** Campaña más reciente (compat). */

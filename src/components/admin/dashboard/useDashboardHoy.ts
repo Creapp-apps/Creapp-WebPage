@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getLaunchesOverview, subscribeLaunches, type LaunchesOverview } from '@/lib/launchesService';
 import { getTrackerOverview, subscribeTracker, type TrackerOverview } from '@/lib/contentTrackerService';
+import type { LaunchPiece } from '@/lib/launchesTypes';
 import { computeCronHealth, type CronHealth } from '@/lib/launchesView';
-import { buildClientHealth, nextAgencyPublication, type ClientHealth } from '@/lib/dashboardHoy';
+import { buildClientHealth, nextAgencyPublication, nextAgencyBatch, type ClientHealth } from '@/lib/dashboardHoy';
 
 const UNKNOWN_CRON: CronHealth = { state: 'stale', lastRunAt: null, ageMin: null };
 
@@ -10,6 +11,7 @@ export interface DashboardHoy {
   loading: boolean;
   clients: ClientHealth[];
   next: ReturnType<typeof nextAgencyPublication>;
+  batch: LaunchPiece[];
   cron: CronHealth;
   warnings: string[];
   now: Date;
@@ -51,5 +53,5 @@ export function useDashboardHoy(): DashboardHoy {
   if (failed.launches) warnings.push('No se pudieron leer las publicaciones');
   if (failed.tracker) warnings.push('No se pudieron leer las campañas');
 
-  return { loading, clients, next: nextAgencyPublication(clients), cron, warnings, now };
+  return { loading, clients, next: nextAgencyPublication(clients), batch: nextAgencyBatch(launches?.pieces ?? []), cron, warnings, now };
 }

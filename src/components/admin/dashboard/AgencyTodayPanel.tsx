@@ -3,6 +3,11 @@ import { motion } from 'framer-motion';
 import { Activity, AlertTriangle, CalendarClock, ChevronDown } from 'lucide-react';
 import type { AdminTab } from '../AdminLayout';
 import { formatCountdown } from '@/lib/dashboardHoy';
+import { setDashboardFocus } from '@/lib/dashboardFocus';
+import type { ClientHealth } from '@/lib/dashboardHoy';
+import type { LaunchPiece } from '@/lib/launchesTypes';
+import { LaunchPreviewModal } from '../launches/LaunchPreviewModal';
+import { NextPublicationsModal } from './NextPublicationsModal';
 import { ClientHealthChip } from './ClientHealthChip';
 import { useDashboardHoy } from './useDashboardHoy';
 
@@ -14,8 +19,16 @@ const CRON_UI = {
 } as const;
 
 export const AgencyTodayPanel: React.FC<{ onNavigateTab: (tab: AdminTab) => void }> = ({ onNavigateTab }) => {
-  const { loading, clients, next, cron, warnings, now } = useDashboardHoy();
+  const { loading, clients, batch, cron, warnings, now } = useDashboardHoy();
   const [showIdle, setShowIdle] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [preview, setPreview] = useState<LaunchPiece | null>(null);
+
+  const goToProblem = (h: ClientHealth) => {
+    if (!h.focusTab) return;
+    setDashboardFocus({ tab: h.focusTab, clientSlug: h.slug, clientName: h.name });
+    onNavigateTab(h.focusTab);
+  };
 
   const live = clients.filter((c) => c.semaforo !== 'gray');
   const idle = clients.filter((c) => c.semaforo === 'gray');
@@ -53,21 +66,37 @@ export const AgencyTodayPanel: React.FC<{ onNavigateTab: (tab: AdminTab) => void
         <div key={w} className="text-xs text-amber-300 border border-amber-500/20 bg-amber-500/5 rounded-xl px-3 py-2">{w}</div>
       ))}
 
-      <div className="rounded-2xl border border-purple-500/25 bg-gradient-to-r from-purple-950/40 via-zinc-900/60 to-black/80 p-4 sm:p-5 flex items-center gap-4">
+      <button
+        type="button"
+        disabled={batch.length === 0}
+        onClick={() => setBatchOpen(true)}
+        className="w-full text-left rounded-2xl border border-purple-500/25 bg-gradient-to-r from-purple-950/40 via-zinc-900/60 to-black/80 p-4 sm:p-5 flex items-center gap-4 enabled:hover:border-purple-400/50 enabled:cursor-pointer transition-colors"
+      >
         <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-300 shrink-0"><CalendarClock size={20} /></div>
-        <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-wide text-purple-300">Próxima publicación de la agencia</div>
-          {next ? (
-            <div className="text-sm sm:text-base text-white truncate">
-              <strong>{next.clientName}</strong> · {next.pieceTitle}
-              <span className="text-zinc-400"> · {new Date(next.scheduledAt).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
-              <span className="text-purple-300 font-mono text-xs"> · {formatCountdown(next.scheduledAt, now)}</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-mono uppercase tracking-wide text-purple-300">
+            {batch.length > 1 ? `Próximas publicaciones de la agencia · ${batch.length} piezas` : 'Próxima publicación de la agencia'}
+          </div>
+          {batch.length > 0 ? (
+            <div className="text-sm sm:text-base text-white space-y-0.5">
+              {batch.slice(0, 3).map((p) => (
+                <div key={p.id} className="truncate">
+                  <strong>{p.clientName}</strong> · {p.title?.trim() || p.jobId}
+                  <span className="text-zinc-400"> · {new Date(p.scheduledAt as string).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</span>
+                  <span className="text-purple-300 font-mono text-xs"> · {formatCountdown(p.scheduledAt as string, now)}</span>
+                </div>
+              ))}
+              {batch.length > 3 && <div className="text-xs text-zinc-400">y {batch.length - 3} más…</div>}
             </div>
           ) : (
             <div className="text-sm text-zinc-400">{loading ? 'Cargando…' : 'No hay publicaciones programadas.'}</div>
           )}
         </div>
-      </div>
+        {batch.length > 0 && <span className="text-xs text-purple-300 shrink-0 hidden sm:inline">Ver y previsualizar</span>}
+      </button>
+
+      <NextPublicationsModal open={batchOpen} pieces={batch} now={now} onClose={() => setBatchOpen(false)} onPreview={(p) => { setBatchOpen(false); setPreview(p); }} />
+      {preview && <LaunchPreviewModal piece={preview} onClose={() => { setPreview(null); setBatchOpen(true); }} />}
 
       {loading && clients.length === 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -81,7 +110,7 @@ export const AgencyTodayPanel: React.FC<{ onNavigateTab: (tab: AdminTab) => void
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {live.map((h, i) => (
             <motion.div key={h.slug} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }}>
-              <ClientHealthChip health={h} now={now} />
+              <ClientHealthChip health={h} now={now} onSelect={goToProblem} />
             </motion.div>
           ))}
         </div>

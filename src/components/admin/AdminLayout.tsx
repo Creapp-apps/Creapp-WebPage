@@ -36,6 +36,7 @@ import {
   Rocket,
   Terminal,
   StickyNote,
+  HardDrive,
 } from 'lucide-react';
 import creappLogoOfficial from '@/assets/CREAPP LOGO VECTOR.png';
 import { useAuth } from '@/context/AuthContext';
@@ -44,27 +45,28 @@ import UserProfileModal from './UserProfileModal';
 import { NotificationBell } from './NotificationBell';
 import { Terminal as TerminalIcon } from 'lucide-react';
 import EmbeddedTerminal from '../terminal/EmbeddedTerminal';
+import { canDock, clampTermWidth, defaultTermWidth } from '@/lib/terminalDock';
 
 export type AdminTab = 
   | 'dashboard'
   | 'scraper'
   | 'pipeline'
   | 'tasks'
-  | 'proposals'
   | 'contracts'
   | 'projects'
   | 'subscriptions'
   | 'finances'
   | 'telemetry'
+  | 'clients'
   | 'content_campaigns'
   | 'launches'
+  | 'storage'
   | 'content_creator';
 
 interface AdminLayoutProps {
   currentTab: AdminTab;
   onTabChange: (tab: AdminTab) => void;
   children: React.ReactNode;
-  onCreateProposalClick?: () => void;
   onCreateLeadClick?: () => void;
 }
 
@@ -85,7 +87,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   currentTab,
   onTabChange,
   children,
-  onCreateProposalClick,
   onCreateLeadClick,
 }) => {
   const navigate = useNavigate();
@@ -93,6 +94,55 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [collapsed, setCollapsed] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(false);
   const [terminalMounted, setTerminalMounted] = useState(false); // se monta recién al abrir (no spawnea el PTY al cargar la app)
+  // Cajón de terminal: ancho redimensionable (persistido) y modo acoplado (empuja el contenido) o superpuesto.
+  const [vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth));
+  const [termWidth, setTermWidth] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('creapp.terminal.width');
+      const v = typeof window === 'undefined' ? 1440 : window.innerWidth;
+      return raw ? clampTermWidth(Number(raw), v) : defaultTermWidth(v);
+    } catch { return defaultTermWidth(1440); }
+  });
+  const [termDock, setTermDock] = useState<boolean>(() => {
+    try { return localStorage.getItem('creapp.terminal.dock') !== '0'; } catch { return true; }
+  });
+  const [termDragging, setTermDragging] = useState(false);
+  useEffect(() => {
+    const onR = () => setVw(window.innerWidth);
+    window.addEventListener('resize', onR);
+    return () => window.removeEventListener('resize', onR);
+  }, []);
+  const effTermWidth = clampTermWidth(termWidth, vw);
+  const docked = terminalOpen && termDock && canDock(vw);
+  const startTermDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    setTermDragging(true);
+    const move = (ev: PointerEvent) => setTermWidth(clampTermWidth(window.innerWidth - ev.clientX, window.innerWidth));
+    const up = (ev: PointerEvent) => {
+      target.releasePointerCapture?.(ev.pointerId);
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', up);
+      target.removeEventListener('pointercancel', up);
+      setTermDragging(false);
+      const w = clampTermWidth(window.innerWidth - ev.clientX, window.innerWidth);
+      setTermWidth(w);
+      try { localStorage.setItem('creapp.terminal.width', String(w)); } catch { /* ignore */ }
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', up);
+    target.addEventListener('pointercancel', up);
+  };
+  const resetTermWidth = () => {
+    const w = defaultTermWidth(window.innerWidth);
+    setTermWidth(w);
+    try { localStorage.removeItem('creapp.terminal.width'); } catch { /* ignore */ }
+  };
+  const toggleTermDock = () => setTermDock((d) => {
+    try { localStorage.setItem('creapp.terminal.dock', d ? '0' : '1'); } catch { /* ignore */ }
+    return !d;
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -189,22 +239,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           badge: 'Ventas',
           badgeColor: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
         },
-        {
-          id: 'proposals',
-          label: 'Creador de Propuestas',
-          icon: FileSpreadsheet,
-          badge: 'Dev',
-          badgeColor: 'bg-pink-500/10 text-pink-400 border-pink-500/20',
-        },
       ],
     },
     {
       category: 'Marketing & Campañas',
       items: [
         {
-          id: 'content_creator',
-          label: 'Creador de Contenidos',
-          icon: Terminal,
+          id: 'clients',
+          label: 'Clientes',
+          icon: Users,
         },
         {
           id: 'content_campaigns',
@@ -215,6 +258,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           id: 'launches',
           label: 'Lanzamientos',
           icon: Rocket,
+        },
+        {
+          id: 'content_creator',
+          label: 'Motor',
+          icon: Terminal,
         },
       ],
     },
@@ -261,6 +309,11 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           badge: 'Live',
           badgeColor: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
         },
+        {
+          id: 'storage',
+          label: 'Almacenamiento',
+          icon: HardDrive,
+        },
       ],
     },
   ];
@@ -276,9 +329,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   // Helper para buscar el título actual del tab
   const allNavItems = rawNavGroups.flatMap((g) => g.items);
   const currentTabLabel =
-    currentTab === 'proposals'
-      ? 'Creador de Propuestas de Desarrollo'
-      : allNavItems.find((n) => n.id === currentTab)?.label || 'CreApp OS';
+    allNavItems.find((n) => n.id === currentTab)?.label || 'CreApp OS';
 
   const userDisplayName = profile?.full_name || user?.email?.split('@')[0] || 'Usuario';
   const userInitials = (profile?.full_name || user?.email || 'U').slice(0, 2).toUpperCase();
@@ -292,7 +343,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const studioMode = currentTab === 'content_creator';
 
   return (
-    <div className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col font-sans selection:bg-purple-500 selection:text-white">
+    <div
+      className="min-h-screen bg-[#070709] text-zinc-100 flex flex-col font-sans selection:bg-purple-500 selection:text-white"
+      style={{ paddingRight: docked ? effTermWidth : 0, transition: termDragging ? 'none' : 'padding-right 220ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+    >
       {/* Background glow effects */}
       <div className="fixed inset-0 pointer-events-none z-0">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px]" />
@@ -338,20 +392,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               title={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
             >
               {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-            </button>
-          </div>
-
-          {/* Quick Action Button */}
-          <div className="p-3 shrink-0">
-            <button
-              onClick={onCreateProposalClick}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-medium text-xs text-white bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 hover:opacity-90 shadow-lg shadow-purple-600/20 transition-all active:scale-[0.98] ${
-                collapsed ? 'px-0' : ''
-              }`}
-              title="Nueva Propuesta Comercial"
-            >
-              <Plus size={16} className="shrink-0" />
-              {!collapsed && <span>Nueva Propuesta</span>}
             </button>
           </div>
 
@@ -575,14 +615,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                   <span>+ Prospecto</span>
                 </button>
               )}
-
-              <button
-                onClick={onCreateProposalClick}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-gradient-to-r from-purple-600 to-pink-600 hover:opacity-90 shadow-sm transition-all"
-              >
-                <Plus size={14} />
-                <span>+ Propuesta</span>
-              </button>
 
               {/* Notification Bell (FCM Push) */}
               <NotificationBell />
@@ -966,26 +998,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
-                {/* 1. Nueva Propuesta */}
-                <button
-                  onClick={() => {
-                    setQuickActionsOpen(false);
-                    onCreateProposalClick?.();
-                  }}
-                  className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-purple-600/20 to-pink-600/20 border border-purple-500/30 text-left group active:scale-[0.98] transition-all"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center text-white shadow-md shadow-purple-600/30">
-                      <Plus size={20} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">Nueva Propuesta Comercial</h4>
-                      <p className="text-[11px] text-zinc-400">Crear cotización SaaS o desarrollo a medida</p>
-                    </div>
-                  </div>
-                  <ChevronRight size={16} className="text-zinc-500 group-hover:text-white transition-colors" />
-                </button>
-
                 {/* 2. Nuevo Prospecto / Lead */}
                 <button
                   onClick={() => {
@@ -1216,18 +1228,38 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       <button
         onClick={() => setTerminalOpen((v) => { const nv = !v; if (nv) setTerminalMounted(true); return nv; })}
         title="Terminal (Claude)"
-        style={{ position: 'fixed', right: terminalOpen ? 'calc(min(42vw, 560px) + 16px)' : 20, bottom: 20, zIndex: 60 }}
+        style={{ position: 'fixed', right: terminalOpen ? effTermWidth + 16 : 20, bottom: 20, zIndex: 60 }}
         className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#17171F] px-3 py-2 text-xs font-semibold text-zinc-200 shadow-lg transition-colors hover:bg-white/10"
       >
         <TerminalIcon size={14} /> Terminal
       </button>
       <div
-        style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(42vw, 560px)', zIndex: 55, display: terminalOpen ? 'flex' : 'none', flexDirection: 'column' }}
+        style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: effTermWidth, zIndex: 55, display: terminalOpen ? 'flex' : 'none', flexDirection: 'column' }}
         className="border-l border-white/10 bg-[#0E0E14] shadow-2xl"
       >
+        <div
+          onPointerDown={startTermDrag}
+          onDoubleClick={resetTermWidth}
+          title="Arrastrá para cambiar el ancho · doble clic para restablecer"
+          style={{ position: 'absolute', left: -3, top: 0, bottom: 0, width: 8, cursor: 'col-resize', zIndex: 2, touchAction: 'none' }}
+          className="group"
+        >
+          <div className={`mx-auto h-full w-[2px] transition-colors ${termDragging ? 'bg-purple-500' : 'bg-transparent group-hover:bg-purple-500/60'}`} />
+        </div>
         <div className="flex items-center justify-between border-b border-white/5 px-3 py-1.5">
           <span className="text-xs font-semibold text-zinc-400">Terminal · Claude</span>
-          <button onClick={() => setTerminalOpen(false)} className="px-2 text-sm text-zinc-500 hover:text-white">✕</button>
+          <div className="flex items-center gap-1">
+            {canDock(vw) && (
+              <button
+                onClick={toggleTermDock}
+                title={termDock ? 'Acoplada: empuja el contenido. Clic para superponer' : 'Superpuesta: tapa el contenido. Clic para acoplar'}
+                className="rounded px-2 py-0.5 text-[11px] font-semibold text-zinc-400 hover:bg-white/5 hover:text-white"
+              >
+                {termDock ? 'Acoplada' : 'Superpuesta'}
+              </button>
+            )}
+            <button onClick={() => setTerminalOpen(false)} className="px-2 text-sm text-zinc-500 hover:text-white">✕</button>
+          </div>
         </div>
         <div style={{ flex: 1, minHeight: 0 }}>
           {terminalMounted && <EmbeddedTerminal />}

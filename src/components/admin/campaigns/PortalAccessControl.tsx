@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { KeyRound, ShieldAlert, Copy, Check, Eye, EyeOff } from 'lucide-react';
-import { getClientAccess, getPortalCredential, invitePortalClient, setClientPassword, type ClientAccessStatus } from '@/lib/portalOnboardingService';
+import { KeyRound, ShieldAlert, Copy, Check, Eye, EyeOff, Pencil } from 'lucide-react';
+import { getClientAccess, getPortalCredential, invitePortalClient, setClientEmail as changeClientEmail, setClientPassword, type ClientAccessStatus } from '@/lib/portalOnboardingService';
 
 const CHIP: Record<ClientAccessStatus, { label: string; cls: string }> = {
   none: { label: 'Sin alta', cls: 'bg-zinc-500/10 text-zinc-300 border-zinc-500/25' },
@@ -9,6 +9,7 @@ const CHIP: Record<ClientAccessStatus, { label: string; cls: string }> = {
 };
 
 const ERRORS: Record<string, string> = {
+  email_in_use: 'Ese email ya está en uso por otro usuario.',
   email_is_team: 'Ese email ya pertenece al equipo, no se puede dar de alta como cliente.',
 };
 
@@ -30,6 +31,10 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
   const [stored, setStored] = useState<{ password: string; email: string | null; updatedAt: string } | null>(null);
   const [reveal, setReveal] = useState(false);
   const [storedCopied, setStoredCopied] = useState(false);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -47,6 +52,23 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
   useEffect(() => { refresh(); }, [refresh]);
 
   const valid = EMAIL_RE.test(email.trim());
+  const newEmailValid = EMAIL_RE.test(newEmail.trim()) && newEmail.trim().toLowerCase() !== (clientEmail ?? '').toLowerCase();
+
+  const saveEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEmailValid || emailBusy) return;
+    setEmailBusy(true);
+    setEmailMsg(null);
+    const r = await changeClientEmail(clientId, newEmail);
+    setEmailBusy(false);
+    if (r.success) {
+      setEditingEmail(false);
+      setEmailMsg({ ok: true, text: 'Email de ingreso actualizado. El cliente entra ahora con el nuevo.' });
+      await refresh();
+    } else {
+      setEmailMsg({ ok: false, text: ERRORS[r.error ?? ''] ?? r.error ?? 'No se pudo cambiar el email.' });
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,7 +149,29 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
             <div className="flex items-center gap-2 text-[11px]">
               <span className="text-zinc-500 w-20 shrink-0">Email</span>
               <code className="flex-1 min-w-0 font-mono text-white truncate select-all">{clientEmail}</code>
+              <button type="button" title="Editar email de ingreso" aria-label="Editar email de ingreso"
+                onClick={() => { setEditingEmail((v) => !v); setNewEmail(clientEmail); setEmailMsg(null); }}
+                className="p-1 rounded hover:bg-white/10 text-zinc-300 shrink-0">
+                <Pencil size={13} />
+              </button>
             </div>
+          )}
+          {editingEmail && (
+            <form onSubmit={saveEmail} className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="email" required autoFocus value={newEmail} onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="Nuevo email de ingreso" className={`${input} flex-1 min-w-[200px]`} />
+                <button type="submit" disabled={!newEmailValid || emailBusy}
+                  className="px-3 py-1.5 rounded-lg bg-white text-black text-xs font-semibold disabled:opacity-40">
+                  {emailBusy ? 'Guardando…' : 'Guardar'}
+                </button>
+                <button type="button" disabled={emailBusy} onClick={() => setEditingEmail(false)}
+                  className="px-3 py-1.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10 text-xs">
+                  Cancelar
+                </button>
+              </div>
+              <p className="text-[10.5px] text-zinc-500">Cambia el usuario con el que el cliente ingresa. Su clave no cambia.</p>
+            </form>
           )}
           {stored ? (
             <div className="flex items-center gap-2 text-[11px]">
@@ -198,6 +242,7 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
           </button>
         </form>
       )}
+      {emailMsg && <p role="status" className={`text-xs ${emailMsg.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{emailMsg.text}</p>}
       {msg && <p role="status" className={`text-xs ${msg.ok ? 'text-emerald-400' : 'text-rose-400'}`}>{msg.text}</p>}
     </div>
   );

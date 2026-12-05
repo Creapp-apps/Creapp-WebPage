@@ -38,16 +38,21 @@ export default async function handler(req, res) {
 
   // Heartbeat: fila `started` (no debe romper el cron si falla).
   let runId = null;
-  try {
-    const { data: runRow, error: runErr } = await supabase
-      .from('cron_runs')
-      .insert(buildRunStart(process.env))
-      .select('id')
-      .single();
-    if (runErr) console.error('[publish-queue] heartbeat start fallo:', runErr.message);
-    else runId = runRow?.id ?? null;
-  } catch (err) {
-    console.error('[publish-queue] heartbeat start fallo:', err.message);
+  // PostgREST a veces responde "Could not query the database for the schema cache. Retrying."
+  // (transitorio, el cron igual publica). Un reintento corto evita el ruido en los logs.
+  for (let attempt = 1; attempt <= 3 && !runId; attempt++) {
+    try {
+      const { data: runRow, error: runErr } = await supabase
+        .from('cron_runs')
+        .insert(buildRunStart(process.env))
+        .select('id')
+        .single();
+      if (!runErr) { runId = runRow?.id ?? null; break; }
+      if (attempt === 3) console.warn('[publish-queue] heartbeat start no se pudo registrar:', runErr.message);
+    } catch (err) {
+      if (attempt === 3) console.warn('[publish-queue] heartbeat start no se pudo registrar:', err.message);
+    }
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 400 * attempt));
   }
 
   // Cierra la fila de heartbeat (nunca rompe el cron si falla).

@@ -180,11 +180,17 @@ test('modo en vivo: si todas las filas están canceladas, no hay grupo en vivo',
   assert.equal(r.clients[1].campaigns.length, 0);
 });
 
-test('modo en vivo: cliente CON content_campaigns no recibe grupo en vivo aunque tenga scheduled_posts', () => {
-  const rows: any[] = [{ id: 'x', client_id: 'cardoso', job_id: 'z', status: 'published', error_message: null, cover_r2_url: null, scheduled_at: '2026-11-10T10:00:00Z', platform: 'instagram_reel', caption: null }];
+test('modo en vivo: cliente CON content_campaigns recibe grupo en vivo SOLO por las programadas huérfanas', () => {
+  const known = jobs.find((j) => j.job_id_motor)!.job_id_motor;
+  const rows: any[] = [
+    { id: 'x', client_id: 'cardoso', job_id: 'huerfana', status: 'queued', error_message: null, cover_r2_url: null, scheduled_at: '2026-11-10T10:00:00Z', platform: 'instagram_reel', caption: null },
+    { id: 'y', client_id: 'cardoso', job_id: known, status: 'queued', error_message: null, cover_r2_url: null, scheduled_at: '2026-11-11T10:00:00Z', platform: 'instagram_reel', caption: null },
+  ];
   const r = mapTracker(clients, campaigns, jobs, assets, approvals, profiles, rows);
-  assert.equal(r.clients[0].campaigns.length, 2); // sus 2 campañas normales
-  assert.ok(r.clients[0].campaigns.every((c) => !c.live));
+  const live = r.clients[0].campaigns.filter((c) => c.live);
+  assert.equal(live.length, 1);
+  assert.deepEqual(live[0].pieces.map((p) => p.jobIdMotor), ['huerfana']); // la que ya es content_job no se duplica
+  assert.equal(r.clients[0].campaigns.length, 3);
 });
 
 test('modo en vivo: la pieza lleva mediaUrls, caption, permalink, publishAt y platform (preview/countdown)', () => {

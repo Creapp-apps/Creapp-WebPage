@@ -232,7 +232,7 @@ export default function ContentCreatorTab({ preflight }: { preflight?: string } 
       <div className="h-full overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8 space-y-6">
           <div className="rounded-3xl p-6 bg-gradient-to-r from-indigo-950/30 via-[#0e0e14] to-purple-950/20 border border-indigo-500/20 shadow-xl space-y-2">
-            <h2 className="text-xl font-bold text-white tracking-tight">Creador de Contenidos</h2>
+            <h2 className="text-xl font-bold text-white tracking-tight">Motor</h2>
             <p className="text-xs text-zinc-400">
               Universo único: arrancás tu IA conectada al motor, trabajás desde el chat y usás tu Studio acá adentro.
             </p>

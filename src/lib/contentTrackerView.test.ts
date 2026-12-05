@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plural, summaryText, relativeTime, sortClientsByUrgency, sortPieces, campaignProgress, needsAttention, sortCampaignsByAttention, formatCountdown } from './contentTrackerView.ts';
+import { plural, summaryText, relativeTime, sortClientsByUrgency, sortPieces, campaignProgress, needsAttention, sortCampaignsByAttention, formatCountdown, pickActiveCampaign } from './contentTrackerView.ts';
 
 test('formatCountdown: segundos, minutos, horas, días; <=0 publicando', () => {
   assert.equal(formatCountdown(0), 'ahora');
@@ -67,4 +67,22 @@ test('sortCampaignsByAttention: atención primero, estable', () => {
   const k = (id: string, ...ps: any[]): any => ({ id, pieces: ps });
   const r = sortCampaignsByAttention([k('a', pc('approved')), k('b', pc('changes_requested')), k('c', pc('sent')), k('d', pc('changes_requested'))]);
   assert.deepEqual(r.map((x) => x.id), ['b', 'd', 'a', 'c']);
+});
+
+const camp = (o: Record<string, unknown>): any => ({ id: 'k', title: null, month: '2026-12', slug: 's', status: 'closed', pieces: [], ...o });
+const cli = (campaigns: any[]): any => ({ id: 'c', slug: 'c', name: 'C', logoUrl: null, campaigns, counts: {} });
+
+test('pickActiveCampaign: activa entre cerradas', () => {
+  const a = camp({ id: 'a', status: 'active' });
+  assert.equal(pickActiveCampaign(cli([camp({ id: 'x' }), a]))?.id, 'a');
+});
+test('pickActiveCampaign: live gana sobre active', () => {
+  assert.equal(pickActiveCampaign(cli([camp({ id: 'a', status: 'active' }), camp({ id: 'l', live: true })]))?.id, 'l');
+});
+test('pickActiveCampaign: la de mes mayor', () => {
+  assert.equal(pickActiveCampaign(cli([camp({ id: 'a', status: 'active', month: '2026-11' }), camp({ id: 'b', status: 'active', month: '2026-12' })]))?.id, 'b');
+});
+test('pickActiveCampaign: solo cerradas o vacío → null', () => {
+  assert.equal(pickActiveCampaign(cli([camp({})])), null);
+  assert.equal(pickActiveCampaign(cli([])), null);
 });

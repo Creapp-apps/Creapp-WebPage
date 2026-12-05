@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Rocket } from 'lucide-react';
 import { getLaunchesOverview, subscribeLaunches } from '@/lib/launchesService';
 import type { LaunchesOverview, LaunchPiece } from '@/lib/launchesTypes';
+import { consumeDashboardFocus } from '@/lib/dashboardFocus';
 import { HealthBanner } from './HealthBanner';
 import { LaunchRow, STATUS_LABEL, KIND_LABEL, kindFromPlatform } from './LaunchRow';
 import { FilterDropdown } from './FilterDropdown';
@@ -13,7 +14,7 @@ export const LaunchesTab: React.FC<{ readOnly?: boolean }> = ({ readOnly = false
   const [overview, setOverview] = useState<LaunchesOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [client, setClient] = useState('all');
+  const [client, setClient] = useState(() => consumeDashboardFocus('launches')?.clientName ?? 'all');
   const [status, setStatus] = useState('all');
   const [kind, setKind] = useState('all');
   const [preview, setPreview] = useState<LaunchPiece | null>(null);

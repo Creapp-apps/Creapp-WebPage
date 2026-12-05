@@ -124,14 +124,17 @@ export function mapTracker(
     });
     totals.total += counts.total; totals.approved += counts.approved;
     totals.changes += counts.changes; totals.pending += counts.pending; totals.drafts += counts.drafts;
-    // Modo en vivo: sin content_campaigns pero con scheduled_posts (publicó directo).
-    // Se sintetiza una campaña en vivo (igual que el portal). No toca los counts de review.
+    // Modo en vivo: piezas programadas (scheduled_posts) que NO pertenecen a ninguna
+    // content_job de este cliente (el motor las programa sin pasar por el portal).
+    // Antes solo se sintetizaba si el cliente no tenia ninguna campaña; con una campaña
+    // vieja de 1 pieza, las demas programadas quedaban invisibles.
     let finalCamps = camps;
-    if (camps.length === 0) {
-      // Excluye canceladas: no son piezas activas del grupo en vivo (si no, se verían como "Programada").
-      const liveRows = (scheduledBySlug.get(c.slug) ?? []).filter(s => s.status !== 'cancelled');
-      if (liveRows.length > 0) finalCamps = [buildLiveCampaign(c.slug, liveRows)];
-    }
+    const knownJobs = new Set(
+      jobs.filter(j => slugById.get(j.client_id) === c.slug).map(j => j.job_id_motor));
+    // Excluye canceladas: no son piezas activas del grupo en vivo (si no, se verian como "Programada").
+    const liveRows = (scheduledBySlug.get(c.slug) ?? [])
+      .filter(s => s.status !== 'cancelled' && !knownJobs.has(s.job_id));
+    if (liveRows.length > 0) finalCamps = [...camps, buildLiveCampaign(c.slug, liveRows)];
     return { id: c.id, slug: c.slug, name: c.name, logoUrl: c.logo_url, campaigns: finalCamps, counts };
   });
 

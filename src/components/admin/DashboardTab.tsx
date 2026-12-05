@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  DollarSign,
   TrendingUp,
   FileCheck2,
   Users2,
@@ -19,46 +18,43 @@ import {
   Send,
   Award,
 } from 'lucide-react';
-import type { Proposal } from '@/lib/proposalTypes';
 import { Lead, STAGE_CONFIG } from '@/lib/pipelineService';
 import { AdminTab } from './AdminLayout';
-import { getFinancialMetrics, subscribeFinance, FinancialMetrics, EMPTY_FINANCIAL_METRICS } from '@/lib/financeService';
+import { getFinancialMetrics, getSubscriptions, subscribeFinance, Subscription, FinancialMetrics, EMPTY_FINANCIAL_METRICS } from '@/lib/financeService';
+import { upcomingBillings, billingCountdown } from '@/lib/upcomingBillings';
 import { useAuth } from '@/context/AuthContext';
 import AgencyTodayPanel from './dashboard/AgencyTodayPanel';
 
 interface DashboardTabProps {
-  proposals: Proposal[];
   leads: Lead[];
   onNavigateTab: (tab: AdminTab) => void;
-  onCreateProposal: () => void;
 }
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
-  proposals,
   leads,
   onNavigateTab,
-  onCreateProposal,
 }) => {
   const { isAdmin } = useAuth();
 
   // Cálculos de métricas reales basadas en el estado actual
   const totalPipelineValue = leads.reduce((acc, lead) => acc + (lead.estimatedValue || 0), 0);
-  const signedProposals = proposals.filter((p) => p.status === 'signed').length;
-  const publishedProposals = proposals.filter((p) => p.status === 'published').length;
-  const winRate = proposals.length > 0 ? Math.round((signedProposals / proposals.length) * 100) : 0;
   
   // MRR recurrente de suscripciones activas (solo admin) — desde Supabase + realtime
   const [financeMetrics, setFinanceMetrics] = useState<FinancialMetrics>(EMPTY_FINANCIAL_METRICS);
+  const [subs, setSubs] = useState<Subscription[]>([]);
   useEffect(() => {
     if (!isAdmin) return;
-    const load = () => { getFinancialMetrics().then(setFinanceMetrics).catch(() => {}); };
+    const load = () => {
+      getFinancialMetrics().then(setFinanceMetrics).catch(() => {});
+      getSubscriptions().then(setSubs).catch(() => {});
+    };
     load();
     const unsubscribe = subscribeFinance(load);
     return unsubscribe;
   }, [isAdmin]);
+  const dueSoon = upcomingBillings(subs, new Date());
   const activeSaaSMRR = financeMetrics.totalMRR;
 
-  const qualifiedLeads = leads.filter((l) => l.stage === 'prospect' || l.stage === 'contacted').length;
   const avgTicket = leads.length > 0 ? Math.round(totalPipelineValue / leads.length) : 0;
 
   // Métricas específicas de gestión comercial para Vendedores
@@ -72,36 +68,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   // KPIs de Master Admin (Visión Financiera Global y Operaciones)
   const adminKpis = [
     {
-      title: 'Valor Total en Pipeline',
-      value: `$${totalPipelineValue.toLocaleString()} USD`,
-      subtitle: `${leads.length} cuenta${leads.length !== 1 ? 's' : ''} en seguimiento`,
-      change: `${leads.length} registradas`,
-      icon: DollarSign,
-      color: 'from-purple-500/20 to-pink-500/20 border-purple-500/30 text-purple-400',
-    },
-    {
       title: 'MRR Recurrente (Suscripciones)',
       value: `$${activeSaaSMRR.toLocaleString('es-AR')} $ars/mes`,
       subtitle: `${financeMetrics.activeSubscriptionsCount} abonos activos facturando`,
       change: `${financeMetrics.activeSubscriptionsCount} contratos activos`,
       icon: TrendingUp,
       color: 'from-emerald-500/20 to-teal-500/20 border-emerald-500/30 text-emerald-400',
-    },
-    {
-      title: 'Tasa de Conversión (Win Rate)',
-      value: `${winRate}%`,
-      subtitle: `${signedProposals} firmadas de ${proposals.length} registradas`,
-      change: proposals.length > 0 ? `${publishedProposals} publicadas` : 'Sin propuestas',
-      icon: FileCheck2,
-      color: 'from-blue-500/20 to-cyan-500/20 border-blue-500/30 text-blue-400',
-    },
-    {
-      title: 'Prospectos Calificados',
-      value: `${qualifiedLeads}`,
-      subtitle: 'Cuentas en etapa de diagnóstico o prospección',
-      change: qualifiedLeads > 0 ? `${qualifiedLeads} pendientes` : 'Al día',
-      icon: Users2,
-      color: 'from-amber-500/20 to-orange-500/20 border-amber-500/30 text-amber-400',
     },
   ];
 
@@ -134,7 +106,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     {
       title: 'Ventas Ganadas (Cierres)',
       value: `${wonLeadsCount}`,
-      subtitle: `${signedProposals} acuerdos comerciales firmados`,
+      subtitle: `${leads.filter((l) => l.stage === 'delivered').length} entregadas`,
       change: wonLeadsCount > 0 ? 'Éxito comercial' : '0 cerradas',
       icon: Award,
       color: 'from-emerald-500/20 to-teal-500/20 border-emerald-500/30 text-emerald-400',
@@ -150,7 +122,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       { label: 'Lanzamientos', icon: Send, onClick: () => onNavigateTab('launches') },
       { label: 'Campañas', icon: Layers, onClick: () => onNavigateTab('content_campaigns') },
       { label: 'Pipeline CRM', icon: Kanban, onClick: () => onNavigateTab('pipeline') },
-      { label: 'Nueva propuesta', icon: FileSpreadsheet, onClick: onCreateProposal },
       { label: 'Scraper B2B', icon: Radar, onClick: () => onNavigateTab('scraper') },
       { label: 'Contratos', icon: FileCheck2, onClick: () => onNavigateTab('contracts') },
     ];
@@ -165,7 +136,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <span>Pipeline</span><ArrowUpRight size={14} />
             </button>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {adminKpis.map((kpi) => {
               const Icon = kpi.icon;
               return (
@@ -178,6 +149,32 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
               );
             })}
+            <div className="px-3.5 py-3 rounded-xl bg-[#0e0e12]/80 border border-white/5 sm:col-span-2 lg:col-span-3">
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-[10px] text-zinc-500">Clientes próximos a abonar:</div>
+                <button onClick={() => onNavigateTab('subscriptions')} className="text-[10px] text-purple-400 hover:text-purple-300 font-medium">Ver suscripciones</button>
+              </div>
+              {dueSoon.length === 0 ? (
+                <div className="text-xs text-zinc-500">Sin cobros en los próximos 10 días.</div>
+              ) : (
+                <ul className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {dueSoon.map((b) => (
+                    <li key={b.id} className="flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-white truncate">{b.clientName}</span>
+                        {b.planName && <span className="text-zinc-500"> · {b.planName}</span>}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-zinc-300 tabular-nums">{b.currency === 'USD' ? 'US$' : '$'}{b.amount.toLocaleString('es-AR')}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${b.daysLeft < 0 ? 'bg-red-500/10 text-red-300 border-red-500/30' : b.daysLeft <= 2 ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' : 'bg-white/5 text-zinc-300 border-white/10'}`}>
+                          {billingCountdown(b.daysLeft)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
 
@@ -349,22 +346,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   </div>
                 </div>
                 <ArrowUpRight size={14} className="text-zinc-500 group-hover:text-purple-400 shrink-0 ml-1" />
-              </button>
-
-              <button
-                onClick={onCreateProposal}
-                className="w-full flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-left transition-all group"
-              >
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div className="p-2 rounded-lg bg-pink-500/10 text-pink-400 group-hover:scale-105 transition-transform shrink-0">
-                    <FileSpreadsheet size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white truncate">Creador de Propuestas</div>
-                    <div className="text-[10px] text-zinc-400 truncate">Software por hitos y video pitch</div>
-                  </div>
-                </div>
-                <ArrowUpRight size={14} className="text-zinc-500 group-hover:text-pink-400 shrink-0 ml-1" />
               </button>
 
               <button

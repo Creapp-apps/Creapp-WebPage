@@ -279,3 +279,17 @@ html.lenis body {
         padding-right: max(env(safe-area-inset-right, 0px), 16px) !important;
     }
 }
+/* Tarjetas en REVISAR / CON ERROR: breathe glow lento (2.4s, escala ≤1.5%) */
+@keyframes healthBreatheAmber {
+  0%, 100% { box-shadow: 0 0 10px rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.30); transform: scale(1); }
+  50% { box-shadow: 0 0 20px rgba(251,191,36,0.42); border-color: rgba(251,191,36,0.65); transform: scale(1.012); }
+}
+@keyframes healthBreatheRed {
+  0%, 100% { box-shadow: 0 0 10px rgba(244,63,94,0.22); border-color: rgba(244,63,94,0.40); transform: scale(1); }
+  50% { box-shadow: 0 0 20px rgba(244,63,94,0.50); border-color: rgba(244,63,94,0.75); transform: scale(1.012); }
+}
+.health-breathe-amber { animation: healthBreatheAmber 2.4s ease-in-out infinite; }
+.health-breathe-red { animation: healthBreatheRed 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .health-breathe-amber, .health-breathe-red { animation: none; }
+}

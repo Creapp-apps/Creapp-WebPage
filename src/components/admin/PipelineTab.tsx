@@ -53,13 +53,11 @@ import { notifyLeadAssigned } from '@/lib/notificationDispatcher';
 interface PipelineTabProps {
   leads: Lead[];
   onLeadsChange: (leads: Lead[]) => void;
-  onCreateProposalFromLead: (lead: Lead) => void;
 }
 
 export const PipelineTab: React.FC<PipelineTabProps> = ({
   leads,
   onLeadsChange,
-  onCreateProposalFromLead,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<string>('all');
@@ -583,13 +581,6 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({
 
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => onCreateProposalFromLead(lead)}
-                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm"
-                            >
-                              <Plus size={12} />
-                              <span>Propuesta</span>
-                            </button>
-                            <button
                               onClick={() => setSelectedLeadForDetail(lead)}
                               className="p-1.5 rounded-xl bg-white/5 border border-white/10 text-zinc-300"
                               title="Ver Ficha Completa"
@@ -1058,11 +1049,6 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({
             onDeleteLead={() => {
               handleDelete(selectedLeadForDetail.id);
               setSelectedLeadForDetail(null);
-            }}
-            onCreateProposal={() => {
-              const target = selectedLeadForDetail;
-              setSelectedLeadForDetail(null);
-              onCreateProposalFromLead(target);
             }}
             onProspectUpdate={async (updated) => {
               const updatedLeads = await updateLead(selectedLeadForDetail.id, {

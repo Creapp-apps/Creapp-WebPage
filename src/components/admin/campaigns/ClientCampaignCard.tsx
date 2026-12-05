@@ -12,7 +12,7 @@ const PORTAL_BASE = (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)
 export const ClientCampaignCard: React.FC<{ client: TrackerClient; onChanged: () => void }> = ({ client, onChanged }) => {
   const { counts } = client;
   return (
-    <section className="rounded-2xl bg-[#0e0e12] border border-white/5 p-5 space-y-4">
+    <section id={`campaign-client-${client.id}`} className="rounded-2xl bg-[#0e0e12] border border-white/5 p-5 space-y-4 scroll-mt-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           {client.logoUrl ? (

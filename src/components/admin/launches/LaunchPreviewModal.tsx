@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, X } from 'lucide-react';
 import type { LaunchPiece } from '@/lib/launchesTypes';
+import { ThemedVideoPlayer } from './ThemedVideoPlayer';
 import { STATUS_LABEL, KIND_LABEL, kindFromPlatform } from './LaunchRow';
 
 const isVideo = (u: string): boolean => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
@@ -36,13 +37,7 @@ export const LaunchPreviewModal: React.FC<Props> = ({ piece, onClose }) => {
   const media = (() => {
     if (video) {
       return (
-        <video
-          src={video}
-          poster={piece.coverUrl ?? undefined}
-          controls
-          playsInline
-          className="w-full h-full object-contain bg-black"
-        />
+        <ThemedVideoPlayer src={video} poster={piece.coverUrl ?? undefined} />
       );
     }
     if (images.length > 0) {

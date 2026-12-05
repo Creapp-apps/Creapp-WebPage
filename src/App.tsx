@@ -14,7 +14,6 @@ const ProposalView = React.lazy(() => import('./pages/ProposalView'));
 const ContractView = React.lazy(() => import('./pages/ContractView'));
 const AdminLogin = React.lazy(() => import('./pages/admin/AdminLogin'));
 const AdminPanel = React.lazy(() => import('./pages/admin/AdminPanel'));
-const ProposalEditor = React.lazy(() => import('./pages/admin/ProposalEditor'));
 const ControlCenter = React.lazy(() => import('./pages/admin/ControlCenter'));
 const SetPasswordPage = React.lazy(() => import('./pages/admin/SetPasswordPage'));
 const PortalPreview = React.lazy(() => import('./pages/admin/PortalPreview'));
@@ -197,8 +196,6 @@ const App: React.FC = () => {
                     <Route path="/admin/set-password" element={<SetPasswordPage />} />
                     <Route path="/admin/activar" element={<SetPasswordPage />} />
                     <Route path="/admin" element={<AuthGuard><AdminPanel /></AuthGuard>} />
-                    <Route path="/admin/propuesta/:id" element={<AuthGuard><ProposalEditor /></AuthGuard>} />
-                    <Route path="/admin/propuesta/nueva" element={<AuthGuard><ProposalEditor /></AuthGuard>} />
                     <Route
                       path="/admin/control-center"
                       element={<AuthGuard allowedRoles={['admin']}><ControlCenter /></AuthGuard>}

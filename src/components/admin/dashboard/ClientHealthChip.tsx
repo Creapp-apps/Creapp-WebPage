@@ -26,11 +26,21 @@ const whenLabel = (iso: string, now: Date): string => {
   return `${day} ${time}`;
 };
 
-export const ClientHealthChip: React.FC<{ health: ClientHealth; now: Date }> = ({ health, now }) => {
+export const ClientHealthChip: React.FC<{ health: ClientHealth; now: Date; onSelect?: (h: ClientHealth) => void }> = ({ health, now, onSelect }) => {
+  const actionable = !!onSelect && !!health.focusTab && (health.semaforo === 'red' || health.semaforo === 'yellow');
   const shown = health.motivos.slice(0, MAX_MOTIVOS);
   const extra = health.motivos.length - shown.length;
   return (
-    <div className={`rounded-2xl border p-3.5 sm:p-4 ${FRAME[health.semaforo]}`}>
+    <div
+      role={actionable ? 'button' : undefined}
+      tabIndex={actionable ? 0 : undefined}
+      title={actionable ? 'Ir al problema' : undefined}
+      onClick={actionable ? () => onSelect!(health) : undefined}
+      onKeyDown={actionable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect!(health); } } : undefined}
+      className={`rounded-2xl border p-3.5 sm:p-4 ${FRAME[health.semaforo]} ${
+        actionable ? `cursor-pointer hover:brightness-125 ${health.semaforo === 'red' ? 'health-breathe-red' : 'health-breathe-amber'}` : ''
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${DOT[health.semaforo]}`} aria-hidden />

@@ -98,3 +98,13 @@ export function sortCampaignsByAttention(campaigns: TrackerCampaign[]): TrackerC
   const key = (k: TrackerCampaign) => (k.pieces.some(needsAttention) ? 0 : 1);
   return [...campaigns].sort((a, b) => key(a) - key(b));
 }
+
+/** Campaña abierta más relevante de un cliente: en vivo primero, luego la de mes más reciente. null si no hay. */
+export function pickActiveCampaign(client: TrackerClient): TrackerCampaign | null {
+  const open = client.campaigns.filter((k) => k.live === true || k.status === 'active');
+  if (open.length === 0) return null;
+  return [...open].sort((a, b) => {
+    if ((b.live ? 1 : 0) !== (a.live ? 1 : 0)) return (b.live ? 1 : 0) - (a.live ? 1 : 0);
+    return (b.month ?? '').localeCompare(a.month ?? '');
+  })[0];
+}

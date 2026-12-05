@@ -119,3 +119,29 @@ export async function getPortalCredential(
     return null;
   }
 }
+
+/** Cambia el email de ingreso del usuario cliente (edge fn set-client-email). */
+export async function setClientEmail(
+  clientId: string,
+  email: string,
+): Promise<{ success: boolean; email?: string; error?: string }> {
+  try {
+    const clean = email.trim().toLowerCase();
+    const { data, error } = await getSupabase().functions.invoke('set-client-email', {
+      body: { clientId, email: clean },
+    });
+    if (error) {
+      let message = error.message;
+      try {
+        const body = await (error as any).context?.json?.();
+        if (body?.error) message = body.error;
+      } catch { /* sin cuerpo JSON legible */ }
+      return { success: false, error: message };
+    }
+    if (data?.error) return { success: false, error: data.error };
+    if (!data?.success) return { success: false, error: 'No se pudo cambiar el email.' };
+    return { success: true, email: data.email ?? clean };
+  } catch (e: any) {
+    return { success: false, error: e?.message ?? 'Error inesperado al cambiar el email.' };
+  }
+}

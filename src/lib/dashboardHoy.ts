@@ -133,3 +133,19 @@ export function formatCountdown(iso: string, now: Date): string {
   const d = Math.floor(h / 24);
   return `en ${d} ${d === 1 ? 'día' : 'días'}`;
 }
+
+const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/**
+ * Lote de la próxima jornada de publicación de TODA la agencia: todas las piezas
+ * pendientes (de cualquier cliente o campaña) que salen el mismo día calendario que la
+ * más cercana. Si hoy hay 2 piezas de 2 clientes, devuelve las 2, ordenadas por hora.
+ */
+export function nextAgencyBatch(pieces: LaunchPiece[]): LaunchPiece[] {
+  const pending = pieces
+    .filter((p) => NON_TERMINAL.has(p.status) && !Number.isNaN(ms(p.scheduledAt)))
+    .sort((a, b) => ms(a.scheduledAt) - ms(b.scheduledAt));
+  if (!pending.length) return [];
+  const key = dayKey(new Date(pending[0].scheduledAt as string));
+  return pending.filter((p) => dayKey(new Date(p.scheduledAt as string)) === key);
+}

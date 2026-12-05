@@ -15,7 +15,6 @@ const ControlCenter: React.FC = () => {
     <AdminLayout
       currentTab="projects"
       onTabChange={handleTabChange}
-      onCreateProposalClick={() => navigate('/admin/propuesta/nueva?type=project')}
       onCreateLeadClick={() => navigate('/admin?tab=pipeline')}
     >
       <ProjectsTab />

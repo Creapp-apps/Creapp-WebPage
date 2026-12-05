@@ -78,7 +78,6 @@ interface ProspectDossierModalProps {
   currentStage?: PipelineStage;
   onStageChange?: (newStage: PipelineStage) => void;
   onDeleteLead?: () => void;
-  onCreateProposal?: () => void;
   onProspectUpdate?: (updated: ScrapedProspect) => void;
   initialTab?: 'strategy' | 'pitches' | 'audit';
 }
@@ -93,7 +92,6 @@ export const ProspectDossierModal: React.FC<ProspectDossierModalProps> = ({
   currentStage,
   onStageChange,
   onDeleteLead,
-  onCreateProposal,
   onProspectUpdate,
   initialTab,
 }) => {
@@ -584,20 +582,6 @@ export const ProspectDossierModal: React.FC<ProspectDossierModalProps> = ({
                         ))}
                       </select>
                     </div>
-                  )}
-
-                  {/* Create Proposal Button */}
-                  {onCreateProposal && (
-                    <button
-                      onClick={() => {
-                        onClose();
-                        onCreateProposal();
-                      }}
-                      className="px-3.5 py-1.5 rounded-xl font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs shadow-md shadow-purple-600/30 flex items-center gap-1.5 transition-all cursor-pointer"
-                    >
-                      <FileSpreadsheet size={13} />
-                      <span>Generar Propuesta</span>
-                    </button>
                   )}
 
                   {/* Delete Lead Button */}
