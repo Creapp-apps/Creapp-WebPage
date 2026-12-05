@@ -76,9 +76,11 @@ export async function invitePortalClient(args: {
  */
 export async function setClientPassword(
   clientId: string,
+  customPassword?: string,
 ): Promise<{ success: boolean; password?: string; email?: string | null; error?: string }> {
   try {
-    const password = generateStrongPassword();
+    // Si el equipo escribió una clave, se usa tal cual; si no, se genera una fuerte.
+    const password = customPassword && customPassword.length > 0 ? customPassword : generateStrongPassword();
     const { data, error } = await getSupabase().functions.invoke('set-client-password', {
       body: { clientId, password },
     });

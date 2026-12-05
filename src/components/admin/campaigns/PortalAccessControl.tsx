@@ -23,6 +23,7 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmPw, setConfirmPw] = useState(false);
+  const [customPw, setCustomPw] = useState('');
   const [pwBusy, setPwBusy] = useState(false);
   const [pwResult, setPwResult] = useState<{ password: string; email: string | null } | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
@@ -92,9 +93,10 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
     setPwBusy(true);
     setPwError(null);
     setPwResult(null);
-    const r = await setClientPassword(clientId);
+    const r = await setClientPassword(clientId, customPw.trim() || undefined);
     setPwBusy(false);
     setConfirmPw(false);
+    setCustomPw('');
     if (r.success && r.password) {
       setPwResult({ password: r.password, email: r.email ?? null });
       setStored({ password: r.password, email: r.email ?? null, updatedAt: new Date().toISOString() });
@@ -137,7 +139,7 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
           <KeyRound size={12} /> {status === 'none' ? 'Dar de alta al portal' : 'Reenviar acceso'}
         </button>
         {status && status !== 'none' && (
-          <button type="button" disabled={pwBusy} onClick={() => { setConfirmPw((c) => !c); setPwResult(null); setPwError(null); }}
+          <button type="button" disabled={pwBusy} onClick={() => { setConfirmPw((c) => !c); setCustomPw(''); setPwResult(null); setPwError(null); }}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 transition-colors disabled:opacity-50">
             <ShieldAlert size={12} /> Generar clave
           </button>
@@ -187,6 +189,11 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
                 className="p-1 rounded hover:bg-white/10 text-zinc-300 shrink-0">
                 {storedCopied ? <Check size={13} /> : <Copy size={13} />}
               </button>
+              <button type="button" title="Elegir una clave nueva" aria-label="Elegir una clave nueva"
+                onClick={() => { setConfirmPw(true); setCustomPw(''); setPwResult(null); setPwError(null); }}
+                className="p-1 rounded hover:bg-white/10 text-zinc-300 shrink-0">
+                <Pencil size={13} />
+              </button>
             </div>
           ) : (
             status && status !== 'none' && (
@@ -201,12 +208,19 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
       {confirmPw && (
         <div className="flex flex-col gap-2 p-2.5 rounded-lg bg-amber-500/5 border border-amber-500/20">
           <p className="text-xs text-amber-200/90 leading-relaxed">
-            Esto genera una contraseña nueva para el cliente e <strong>invalida la que tenga ahora</strong>. Usalo solo si perdió el acceso y no le llega el email. Después se la pasás vos.
+            Esto asigna una contraseña nueva al cliente (la que escribas, o una generada) e <strong>invalida la que tenga ahora</strong>. Usalo solo si perdió el acceso y no le llega el email. Después se la pasás vos.
           </p>
+          <div className="flex flex-col gap-1">
+            <input type="text" value={customPw} onChange={(e) => setCustomPw(e.target.value)} autoComplete="off" spellCheck={false}
+              placeholder="Escribí la clave que quieras (o dejá vacío para generar una)" className={`${input} w-full font-mono`} />
+            <p className="text-[10.5px] text-zinc-500">
+              {customPw.trim().length > 0 && customPw.trim().length < 12 ? `Faltan ${12 - customPw.trim().length} caracteres (mínimo 12).` : 'Mínimo 12 caracteres.'}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
-            <button type="button" disabled={pwBusy} onClick={runSetPassword}
+            <button type="button" disabled={pwBusy || (customPw.trim().length > 0 && customPw.trim().length < 12)} onClick={runSetPassword}
               className="px-3 py-1.5 rounded-lg bg-amber-400 text-black text-xs font-semibold disabled:opacity-40">
-              {pwBusy ? 'Generando…' : 'Sí, generar clave nueva'}
+              {pwBusy ? 'Guardando…' : customPw.trim() ? 'Sí, usar esta clave' : 'Sí, generar clave nueva'}
             </button>
             <button type="button" disabled={pwBusy} onClick={() => setConfirmPw(false)}
               className="px-3 py-1.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10 text-xs">
@@ -218,7 +232,7 @@ export const PortalAccessControl: React.FC<{ clientId: string; brandName: string
       {pwResult && (
         <div className="flex flex-col gap-2 p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
           <p className="text-[11px] text-emerald-300/90">
-            Clave nueva{pwResult.email ? ` de ${pwResult.email}` : ''}. Copiala ahora: no se vuelve a mostrar.
+            Clave nueva{pwResult.email ? ` de ${pwResult.email}` : ''}. Queda guardada abajo en «Última clave».
           </p>
           <div className="flex items-center gap-2">
             <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 text-sm font-mono text-white tracking-wide select-all">
