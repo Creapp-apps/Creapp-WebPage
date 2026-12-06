@@ -212,9 +212,9 @@ export const MisPiezas: React.FC<{ campaignId: string | null }> = ({ campaignId 
   }
   return (
     <>
-      <div className="mp-grid">
-        {pieces.map((p) => (
-          <button type="button" key={p.id} className="mp-card" onClick={() => setSel(p)}>
+      <div className="mp-grid mp-enter">
+        {pieces.map((p, i) => (
+          <button type="button" key={p.id} className="mp-card" style={{ animationDelay: `${Math.min(i, 12) * 70}ms` }} onClick={() => setSel(p)}>
             <Cover piece={p} />
             <div className="mp-meta"><b>{TYPE_LABEL[p.type]}</b><span>{dateLabel(p.date)}</span></div>
           </button>
