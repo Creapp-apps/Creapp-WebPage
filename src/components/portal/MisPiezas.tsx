@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Film, Images, Share2, X } from 'lucide-react';
+import { Check, Download, Facebook, Film, Images, Link2, Mail, MessageCircle, Send, Share2, X } from 'lucide-react';
 import { getMyShowroomPieces, fetchPieceBlob, downloadBlob, subscribeMyShowroom } from '@/lib/showroomService';
 import { planShare, nextFallback, type ShareMode, type ShareCaps } from '@/lib/sharePiece';
 import type { CalendarPiece } from '@/lib/calendarTypes';
+
+const XGlyph = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M18.244 2H21.5l-7.5 8.57L22.8 22h-6.9l-5.4-7.06L4.3 22H1l8.02-9.17L1.2 2h7.07l4.88 6.45L18.244 2Zm-1.2 18h1.9L7.04 3.9H5.0L17.044 20Z" /></svg>
+);
 import { PortalVideo } from '@/components/portal/PortalVideo';
 
 const TYPE_LABEL: Record<string, string> = { reel: 'Reel', carousel: 'Carrusel', story: 'Historia' };
@@ -110,6 +114,11 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
   const whatsapp = () => {
     if (!link) return;
     const text = ((piece.caption ? piece.caption + ' ' : '') + link).trim();
+    if (/Android/i.test(navigator.userAgent)) {
+      // Fuerza WhatsApp personal (wa.me lo resuelve a Business si está instalado).
+      window.location.href = 'intent://send?text=' + encodeURIComponent(text) + '#Intent;scheme=whatsapp;package=com.whatsapp;end';
+      return;
+    }
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
   };
 
@@ -137,17 +146,17 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
             <div className="mp-menu" role="menu">
               {[
                 ...(link ? [
-                  { k: 'copy', e: copied ? '✅' : '🔗', t: copied ? '¡Link copiado!' : 'Copiar link', f: copy },
-                  { k: 'wa', e: '💬', t: 'WhatsApp', f: whatsapp },
-                  { k: 'tg', e: '✈️', t: 'Telegram', f: () => openShare('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
-                  { k: 'fb', e: '👍', t: 'Facebook', f: () => openShare('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link)) },
-                  { k: 'x', e: '🐦', t: 'X (Twitter)', f: () => openShare('https://twitter.com/intent/tweet?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
-                  { k: 'mail', e: '✉️', t: 'Email', f: () => { window.location.href = 'mailto:?subject=' + encodeURIComponent('Mi pieza') + '&body=' + encodeURIComponent(((piece.caption ? piece.caption + '\n\n' : '') + link)); } },
+                  { k: 'copy', e: copied ? <Check size={18} /> : <Link2 size={18} />, c: copied ? '#10b981,#059669' : '#a855f7,#7c3aed', t: copied ? '¡Link copiado!' : 'Copiar link', f: copy },
+                  { k: 'wa', e: <MessageCircle size={18} />, c: '#25d366,#128c7e', t: 'WhatsApp', f: whatsapp },
+                  { k: 'tg', e: <Send size={18} />, c: '#38bdf8,#0284c7', t: 'Telegram', f: () => openShare('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
+                  { k: 'fb', e: <Facebook size={18} />, c: '#4f8cff,#1d4ed8', t: 'Facebook', f: () => openShare('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link)) },
+                  { k: 'x', e: <XGlyph />, c: '#52525b,#18181b', t: 'X (Twitter)', f: () => openShare('https://twitter.com/intent/tweet?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
+                  { k: 'mail', e: <Mail size={18} />, c: '#fb923c,#ea580c', t: 'Email', f: () => { window.location.href = 'mailto:?subject=' + encodeURIComponent('Mi pieza') + '&body=' + encodeURIComponent(((piece.caption ? piece.caption + '\n\n' : '') + link)); } },
                 ] : []),
-                { k: 'dl', e: '⬇️', t: 'Descargar', f: download },
+                { k: 'dl', e: <Download size={18} />, c: '#c084fc,#9333ea', t: 'Descargar', f: download },
               ].map((o, i) => (
                 <button key={o.k} type="button" role="menuitem" className="mp-opt" style={{ animationDelay: `${i * 45}ms` }} onClick={o.f}>
-                  <span className="mp-emo">{o.e}</span>{o.t}
+                  <span className="mp-emo" style={{ background: `linear-gradient(135deg,${o.c.split(',')[0]},${o.c.split(',')[1]})` }}>{o.e}</span>{o.t}
                 </button>
               ))}
             </div>

@@ -530,6 +530,6 @@
 .portal .mp-opt{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);color:#fff;font-size:14px;font-weight:600;text-align:left;cursor:pointer;opacity:0;animation:mpOptIn .3s cubic-bezier(.34,1.56,.64,1) forwards;transition:background .15s,transform .15s}
 .portal .mp-opt:hover{background:rgba(var(--wood-rgb),.35);transform:translateY(-2px)}
 .portal .mp-opt:active{transform:scale(.97)}
-.portal .mp-emo{font-size:20px;line-height:1}
+.portal .mp-emo{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff}
 @keyframes mpMenuIn{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes mpOptIn{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
