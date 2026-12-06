@@ -106,6 +106,7 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
       window.setTimeout(() => setCopied(false), 2000);
     } catch { setMsg('No pudimos copiar el link.'); }
   };
+  const openShare = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
   const whatsapp = () => {
     if (!link) return;
     const text = ((piece.caption ? piece.caption + ' ' : '') + link).trim();
@@ -133,10 +134,22 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
         {msg && <p className="mp-msg">{msg}</p>}
         <div className="mp-actions">
           {menu && (
-            <div className="mp-menu">
-              {link && <button type="button" onClick={copy}>{copied ? 'Copiado' : 'Copiar link'}</button>}
-              {link && <button type="button" onClick={whatsapp}>WhatsApp</button>}
-              <button type="button" onClick={download}>Descargar</button>
+            <div className="mp-menu" role="menu">
+              {[
+                ...(link ? [
+                  { k: 'copy', e: copied ? '✅' : '🔗', t: copied ? '¡Link copiado!' : 'Copiar link', f: copy },
+                  { k: 'wa', e: '💬', t: 'WhatsApp', f: whatsapp },
+                  { k: 'tg', e: '✈️', t: 'Telegram', f: () => openShare('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
+                  { k: 'fb', e: '👍', t: 'Facebook', f: () => openShare('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(link)) },
+                  { k: 'x', e: '🐦', t: 'X (Twitter)', f: () => openShare('https://twitter.com/intent/tweet?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(piece.caption ?? '')) },
+                  { k: 'mail', e: '✉️', t: 'Email', f: () => { window.location.href = 'mailto:?subject=' + encodeURIComponent('Mi pieza') + '&body=' + encodeURIComponent(((piece.caption ? piece.caption + '\n\n' : '') + link)); } },
+                ] : []),
+                { k: 'dl', e: '⬇️', t: 'Descargar', f: download },
+              ].map((o, i) => (
+                <button key={o.k} type="button" role="menuitem" className="mp-opt" style={{ animationDelay: `${i * 45}ms` }} onClick={o.f}>
+                  <span className="mp-emo">{o.e}</span>{o.t}
+                </button>
+              ))}
             </div>
           )}
           <button type="button" className="mp-btn primary" onClick={share} disabled={busy}>
