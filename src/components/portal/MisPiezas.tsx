@@ -93,6 +93,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [preFailed, setPreFailed] = useState(false);
+  const [preErr, setPreErr] = useState('');
   const [wait, setWait] = useState<null | 'share' | 'download'>(null);
   const preP = useRef<Promise<Blobbed | null> | null>(null);
   const cancelled = useRef(false);
@@ -109,10 +110,11 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     let alive = true;
     setPre(null);
     setPreFailed(false);
+    setPreErr('');
     // En segundo plano: Compartir siempre está activo; si el archivo aún no llegó, se muestra el aviso de espera.
     preP.current = fetchPieceBlob(piece.id, 0)
       .then((r) => { if (alive) setPre(r); return r; })
-      .catch(() => { if (alive) setPreFailed(true); return null; });
+      .catch((e) => { if (alive) { setPreFailed(true); setPreErr(String((e as Error)?.message || 'error')); } return null; });
     return () => { alive = false; preP.current = null; };
   }, [piece.id, isCarousel]);
 
@@ -148,8 +150,35 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wait, preFailed]);
 
-  const runShare = async (preArg: Blobbed | null) => {
+  const describe = (e: unknown) => {
+    const x = e as { name?: string; message?: string };
+    return `${x?.name || 'Error'}${x?.message ? ': ' + x.message : ''}`;
+  };
+
+  const runShare = async (preArg: Blobbed | null, forceLink = false) => {
     setMsg(null);
+    // Video en móvil: nunca degradar en silencio a "texto + link" (en Estados sale como lienzo de texto).
+    if (!isCarousel && canShareFile && !forceLink) {
+      if (!preArg) {
+        setMsg(`No pudimos preparar el video para compartirlo (${preErr || 'sin archivo'}). Podés descargarlo o compartir el link.`);
+        setMenu(true);
+        return;
+      }
+      const f = toFile(preArg);
+      if (!(navigator.canShare && navigator.canShare({ files: [f] }))) {
+        setMsg(`Este dispositivo no permite compartir el video (${f.type}, ${(f.size / 1048576).toFixed(1)} MB). Descargalo para compartirlo.`);
+        setMenu(true);
+        return;
+      }
+      try {
+        await navigator.share({ files: [f], title: 'Mi pieza', text: piece.caption ?? '' });
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') return;
+        setMsg(`No se pudo compartir el video (${describe(e)}). Descargalo para compartirlo.`);
+        setMenu(true);
+      }
+      return;
+    }
     const caps: ShareCaps = {
       canShareFiles: (f: File) => !!(navigator.canShare && navigator.canShare({ files: [f] })),
       canShareUrl: typeof navigator.share === 'function',
@@ -195,7 +224,12 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
           return;
         } catch (e) {
           if ((e as DOMException)?.name === 'AbortError') return;
+          setMsg(`No se pudo compartir el video (${describe(e)}). Descargalo para compartirlo.`);
+          return;
         }
+      } else {
+        setMsg(`Este dispositivo no permite compartir el video (${file.type}, ${(file.size / 1048576).toFixed(1)} MB). Descargalo para compartirlo.`);
+        return;
       }
     }
     if (!link) return;
@@ -219,7 +253,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
             brand={brand}
             onClose={() => { cancelled.current = true; setWait(null); }}
             onGo={() => { setWait(null); void runShare(pre); }}
-            onLink={wait === 'share' ? () => { setWait(null); void runShare(null); } : undefined}
+            onLink={wait === 'share' ? () => { setWait(null); void runShare(null, true); } : undefined}
           />
         )}
         <button type="button" className="mp-close" aria-label="Cerrar" onClick={onClose}><X size={18} /></button>
