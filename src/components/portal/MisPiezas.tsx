@@ -177,7 +177,21 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     } catch { setMsg('No pudimos copiar el link.'); }
   };
   const openShare = (u: string) => window.open(u, '_blank', 'noopener,noreferrer');
-  const whatsapp = () => {
+  const whatsapp = async () => {
+    // Video: el intent/wa.me solo admite texto (en Estados sale como lienzo de texto).
+    // Con el archivo por el compartir del sistema, WhatsApp ofrece Estado y chats con el video.
+    if (!isCarousel && canShareFile) {
+      if (!pre) { setMenu(false); setWait('share'); return; } // aviso de espera → "Enviar ahora"
+      const file = new File([pre.blob], pre.filename, { type: pre.blob.type || 'video/mp4' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Mi pieza', text: piece.caption ?? '' });
+          return;
+        } catch (e) {
+          if ((e as DOMException)?.name === 'AbortError') return;
+        }
+      }
+    }
     if (!link) return;
     const text = ((piece.caption ? piece.caption + ' ' : '') + link).trim();
     if (/Android/i.test(navigator.userAgent)) {
