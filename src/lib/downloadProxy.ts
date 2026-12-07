@@ -1,6 +1,6 @@
 // Lógica pura del proxy de descarga de "Mis Piezas". Sin IO, sin DOM, sin Supabase.
 
-export type ProxyRow = { client_id: string; status: string; media_r2_urls: string[] | null };
+export type ProxyRow = { client_id: string; status: string; media_r2_urls: string[] | null; share_r2_urls?: (string | null)[] | null };
 
 export type PieceAuth = { ok: true } | { ok: false; status: 403 | 404 };
 
@@ -11,8 +11,20 @@ export function authorizePiece(row: ProxyRow | null, memberSlugs: string[]): Pie
   return { ok: true };
 }
 
+export type MediaVariant = 'original' | 'share';
+
+/** Elige la URL a servir. variant='share' usa la copia liviana si existe y si no, el original. */
+export function pickMedia(row: ProxyRow, index: number, variant: MediaVariant = 'original'): { url: string; variant: MediaVariant } | null {
+  if (variant === 'share') {
+    const s = row.share_r2_urls?.[index];
+    if (s) return { url: s, variant: 'share' };
+  }
+  const o = row.media_r2_urls?.[index];
+  return o ? { url: o, variant: 'original' } : null;
+}
+
 export function pickMediaUrl(row: ProxyRow, index: number): string | null {
-  return row.media_r2_urls?.[index] ?? null;
+  return pickMedia(row, index, 'original')?.url ?? null;
 }
 
 function slugify(text: string): string {

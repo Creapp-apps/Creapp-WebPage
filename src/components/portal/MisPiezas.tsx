@@ -21,7 +21,7 @@ const canShareFile = typeof navigator !== 'undefined' && !!navigator.canShare &&
   try { return navigator.canShare({ files: [new File(['x'], 'x.mp4', { type: 'video/mp4' })] }); } catch { return false; }
 })();
 
-type Blobbed = { blob: Blob; filename: string };
+type Blobbed = { blob: Blob; filename: string; variant?: 'original' | 'share' };
 
 // El proxy puede devolver application/octet-stream y canShare({files}) lo rechaza: forzar video/mp4.
 const toFile = (b: Blobbed): File => {
@@ -114,7 +114,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     setPreFailed(false);
     setPreErr('');
     // En segundo plano: Compartir siempre está activo; si el archivo aún no llegó, se muestra el aviso de espera.
-    preP.current = fetchPieceBlob(piece.id, 0)
+    preP.current = fetchPieceBlob(piece.id, 0, 'share')
       .then((r) => { if (alive) setPre(r); return r; })
       .catch((e) => { if (alive) { setPreFailed(true); setPreErr(String((e as Error)?.message || 'error')); } return null; });
     return () => { alive = false; preP.current = null; };
@@ -123,13 +123,14 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
   const download = async () => {
     setDownloading(true);
     setMsg(null);
-    const showWait = !isCarousel && !pre;
+    const showWait = !isCarousel && !(pre && pre.variant !== 'share');
     cancelled.current = false;
     if (showWait) setWait('download');
     try {
       let got: Blobbed | null;
       if (isCarousel) got = await fetchPieceBlob(piece.id, idx);
-      else got = pre ?? (preP.current ? await preP.current : await fetchPieceBlob(piece.id, 0));
+      else if (pre && pre.variant !== 'share') got = pre;
+      else got = await fetchPieceBlob(piece.id, 0);
       if (!got) throw new Error('sin archivo');
       if (!cancelled.current) downloadBlob(got.blob, got.filename);
     } catch {
@@ -150,7 +151,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
       if (r) return { file: r, err: '' };
     }
     try {
-      const r = await fetchPieceBlob(piece.id, 0);
+      const r = await fetchPieceBlob(piece.id, 0, 'share');
       setPre(r); setPreFailed(false); setPreErr('');
       return { file: r, err: '' };
     } catch (e) {

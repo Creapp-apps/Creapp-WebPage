@@ -47,3 +47,19 @@ test('safeFilename trata guion bajo como separador', () => {
     'cardoso-propiedades-reel-2026-11-20.mp4',
   );
 });
+
+import { pickMedia } from './downloadProxy.ts';
+
+test('pickMedia: share usa la copia liviana si existe', () => {
+  const row = { client_id: 'c', status: 'published', media_r2_urls: ['o.mp4'], share_r2_urls: ['s.mp4'] };
+  assert.deepEqual(pickMedia(row, 0, 'share'), { url: 's.mp4', variant: 'share' });
+  assert.deepEqual(pickMedia(row, 0, 'original'), { url: 'o.mp4', variant: 'original' });
+});
+
+test('pickMedia: share cae al original si no hay copia (columna null, vacía o sin entrada)', () => {
+  for (const share of [null, undefined, [], [null]]) {
+    const row = { client_id: 'c', status: 'published', media_r2_urls: ['o.mp4'], share_r2_urls: share as any };
+    assert.deepEqual(pickMedia(row, 0, 'share'), { url: 'o.mp4', variant: 'original' });
+  }
+  assert.equal(pickMedia({ client_id: 'c', status: 'published', media_r2_urls: null }, 0, 'share'), null);
+});

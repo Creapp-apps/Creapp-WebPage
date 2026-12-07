@@ -31,9 +31,9 @@ export async function getMyShowroomPieces(campaignId: string | null): Promise<Ca
   }
 }
 
-export async function fetchPieceBlob(postId: string, index = 0): Promise<{ blob: Blob; filename: string }> {
+export async function fetchPieceBlob(postId: string, index = 0, variant: 'original' | 'share' = 'original'): Promise<{ blob: Blob; filename: string; variant: 'original' | 'share' }> {
   const token = await bearer();
-  const res = await fetch(`/api/download-video?post=${encodeURIComponent(postId)}&i=${index}`, {
+  const res = await fetch(`/api/download-video?post=${encodeURIComponent(postId)}&i=${index}${variant === 'share' ? '&variant=share' : ''}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {
@@ -42,7 +42,7 @@ export async function fetchPieceBlob(postId: string, index = 0): Promise<{ blob:
   }
   const blob = await res.blob();
   const m = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
-  return { blob, filename: m ? m[1] : `pieza-${postId}.mp4` };
+  return { blob, filename: m ? m[1] : `pieza-${postId}.mp4`, variant: res.headers.get('X-Piece-Variant') === 'share' ? 'share' : 'original' };
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
