@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Sparkles, ClipboardCheck, CalendarDays, BarChart3,
-  Clapperboard, Inbox, LogOut, PanelLeftClose, PanelLeft, Menu, X,
+  Clapperboard, Inbox, LogOut, PanelLeftClose, PanelLeft, Menu, X, ChevronLeft,
 } from 'lucide-react';
 import { AgencyBadge } from '@/components/portal/AgencyBadge';
 import { BrandMarkView } from '@/components/portal/BrandMark';
@@ -108,6 +108,11 @@ export const PortalShell: React.FC<Props> = ({ active, onNavigate, pendingCount 
           <button type="button" className="pshell-burger" aria-label="Abrir menú" onClick={() => setMobileOpen(true)}>
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
+          {active !== 'campania' && (
+            <button type="button" className="pshell-back" aria-label="Volver al inicio" onClick={() => go('campania')}>
+              <ChevronLeft size={18} /> Inicio
+            </button>
+          )}
           {brand && <span className="pshell-mbrand"><BrandMarkView client={brand} /></span>}
         </header>
         {children}

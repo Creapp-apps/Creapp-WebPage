@@ -31,10 +31,20 @@ const PortalView: React.FC = () => {
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idx, setIdx] = useState(0);
-  const [active, setActive] = useState<PortalSection>(() => {
-    const s = params.get('section');
-    return s === 'piezas' || s === 'calendario' || s === 'campania' || s === 'insights' ? s : 'revision';
-  });
+  // La sección vive en la URL (?section=) y cada cambio es una entrada de historial:
+  // el botón/gesto "Atrás" vuelve a la sección anterior en vez de salir del portal.
+  const SECTIONS: PortalSection[] = ['campania', 'revision', 'calendario', 'piezas', 'bandeja', 'insights'];
+  const sectionParam = params.get('section') as PortalSection | null;
+  const active: PortalSection = sectionParam && SECTIONS.includes(sectionParam) ? sectionParam : 'revision';
+  const setActive = useCallback((s: PortalSection) => {
+    setParams((prev) => {
+      const n = new URLSearchParams(prev);
+      n.set('section', s);
+      n.delete('piece');
+      return n;
+    });
+    window.scrollTo?.({ top: 0 });
+  }, [setParams]);
   const boot = usePortalBoot();
   // Mínimo de loader diseñado (~2s): la carga se siente intencional, no un flash.
   const [minShown, setMinShown] = useState(false);
@@ -156,8 +166,7 @@ const PortalView: React.FC = () => {
 
   // En vivo no hay Revisión ni Bandeja: si el estado quedó ahí, se muestra Campaña.
   const openPiece = (id: string) => {
-    setParams((prev) => { const n = new URLSearchParams(prev); n.set('piece', id); return n; }, { replace: true });
-    setActive('piezas');
+    setParams((prev) => { const n = new URLSearchParams(prev); n.set('section', 'piezas'); n.set('piece', id); return n; });
   };
   const section = live && (active === 'revision' || active === 'bandeja') ? 'campania' : active;
 
@@ -174,7 +183,7 @@ const PortalView: React.FC = () => {
                   id: c.id,
                   label: [c.month, c.title].filter(Boolean).join(' · ') || `Campaña ${i + 1}`,
                 }))}
-                onChange={(id) => setParams({ campaign: id }, { replace: true })}
+                onChange={(id) => setParams((prev) => { const n = new URLSearchParams(prev); n.set('campaign', id); return n; }, { replace: true })}
               />
             </div>
           )}
@@ -198,7 +207,7 @@ const PortalView: React.FC = () => {
 
           {section === 'calendario' && <CampaignCalendar campaignId={live ? null : campaign.id} />}
 
-          {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} onOpened={() => setParams((prev) => { const n = new URLSearchParams(prev); n.delete('piece'); n.delete('section'); return n; }, { replace: true })} />}
+          {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} onOpened={() => setParams((prev) => { const n = new URLSearchParams(prev); n.delete('piece'); return n; }, { replace: true })} />}
 
           {section === 'bandeja' && !live && <PortalInbox campaignId={campaign.id} onRead={refreshInbox} />}
 

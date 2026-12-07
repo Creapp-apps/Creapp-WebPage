@@ -397,8 +397,10 @@
   .portal .pshell.collapsed .psb-item,.portal .pshell.collapsed .psb-signout{justify-content:flex-start;gap:13px}
   .portal .psb-collapse{display:none}
   .portal .pshell.m-open .pshell-scrim{display:block;position:fixed;inset:0;z-index:35;background:rgba(2,8,16,.6);backdrop-filter:blur(2px);border:0}
-  .portal .pshell-main{padding:0 16px 100px}
-  .portal .pshell-mtop{display:flex;align-items:center;gap:12px;padding:16px 2px;position:sticky;top:0;z-index:20}
+  .portal .pshell-main{padding:0 16px calc(100px + env(safe-area-inset-bottom,0px))}
+  /* PWA iOS: la barra de estado se superpone (black-translucent): el menú no puede quedar debajo del reloj/isla */
+  .portal .pshell-mtop{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top,0px)) 2px 12px;position:sticky;top:0;z-index:20;background:linear-gradient(180deg,var(--bg) 70%,transparent)}
+  .portal .pshell-back{display:inline-flex;align-items:center;gap:2px;height:40px;padding:0 12px 0 8px;border-radius:11px;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;font-weight:600;cursor:pointer}
   .portal .pshell-burger{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:pointer}
 }
 
