@@ -155,6 +155,10 @@ const PortalView: React.FC = () => {
   const approveRemaining = async () => { for (const p of pieces) if (p.status === 'sent') await decide(p.id, 'approved'); };
 
   // En vivo no hay Revisión ni Bandeja: si el estado quedó ahí, se muestra Campaña.
+  const openPiece = (id: string) => {
+    setParams((prev) => { const n = new URLSearchParams(prev); n.set('piece', id); return n; }, { replace: true });
+    setActive('piezas');
+  };
   const section = live && (active === 'revision' || active === 'bandeja') ? 'campania' : active;
 
   return (
@@ -177,7 +181,7 @@ const PortalView: React.FC = () => {
 
           {(section === 'campania' || section === 'revision' || section === 'piezas') && <PushOptIn />}
 
-          {section === 'campania' && <PortalHome campaign={campaign} campaignId={live ? null : campaign.id} onNavigate={setActive} pendingCount={pendingCount} inboxCount={inboxCount} />}
+          {section === 'campania' && <PortalHome campaign={campaign} campaignId={live ? null : campaign.id} onNavigate={setActive} pendingCount={pendingCount} inboxCount={inboxCount} onOpenPiece={openPiece} />}
 
           {section === 'revision' && (
             <PortalReviewSection
@@ -194,7 +198,7 @@ const PortalView: React.FC = () => {
 
           {section === 'calendario' && <CampaignCalendar campaignId={live ? null : campaign.id} />}
 
-          {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} />}
+          {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} onOpened={() => setParams((prev) => { const n = new URLSearchParams(prev); n.delete('piece'); n.delete('section'); return n; }, { replace: true })} />}
 
           {section === 'bandeja' && !live && <PortalInbox campaignId={campaign.id} onRead={refreshInbox} />}
 

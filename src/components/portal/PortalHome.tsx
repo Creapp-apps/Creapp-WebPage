@@ -10,6 +10,7 @@ import type { CalendarPiece } from '@/lib/calendarTypes';
 import { upcomingPublications } from '@/lib/portalHome';
 import { NextPieceCard } from '@/components/portal/NextPieceCard';
 import { PieceThumb } from '@/components/portal/PieceThumb';
+import { WeekStrip, LastPublishedCard, BestPieceCard, IdeaCta } from '@/components/portal/HomeWidgets';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const mesLabel = (month: string | null): string => {
@@ -26,11 +27,13 @@ interface Props {
   pendingCount: number;
   /** Mensajes sin leer en la Bandeja (0 si no aplica). */
   inboxCount?: number;
+  /** Abre una pieza publicada en Mis Piezas (compartir/descargar). */
+  onOpenPiece?: (id: string) => void;
 }
 
 /** Home del portal: resumen de la campaña con estado, próximas publicaciones, rail
  * de piezas y atajos a las secciones. Spec §5.2. Acentos del tema del cliente. */
-export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, pendingCount, inboxCount = 0 }) => {
+export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, pendingCount, inboxCount = 0, onOpenPiece }) => {
   const [cal, setCal] = useState<CalendarPiece[] | undefined>(undefined);
   const now = useMemo(() => new Date(), []);
 
@@ -75,6 +78,12 @@ export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, 
           )}
         </div>
       )}
+
+      {cal && cal.length > 0 && <WeekStrip pieces={cal} onCalendar={() => onNavigate('calendario')} />}
+
+      {cal && cal.length > 0 && <LastPublishedCard pieces={cal} onShare={(id) => (onOpenPiece ? onOpenPiece(id) : onNavigate('piezas'))} />}
+
+      <BestPieceCard onInsights={() => onNavigate('insights')} />
 
       {upcoming.length > 0 && (
         <section className="home-sec">
@@ -128,6 +137,8 @@ export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, 
           <p className="home-empty">Todavía estamos preparando las piezas de esta campaña.</p>
         )}
       </section>
+
+      {!live && <IdeaCta onClick={() => onNavigate('bandeja')} />}
 
       <div className="home-shortcuts">
         {!live && <button type="button" onClick={() => onNavigate('revision')}><ClipboardCheck size={17} /> Revisión</button>}

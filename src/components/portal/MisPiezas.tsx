@@ -326,7 +326,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
 };
 
 /** Showroom del cliente: piezas ya publicadas, con compartir y descargar. */
-export const MisPiezas: React.FC<{ campaignId: string | null; brand?: PortalCampaign['client']; openPieceId?: string | null }> = ({ campaignId, brand, openPieceId }) => {
+export const MisPiezas: React.FC<{ campaignId: string | null; brand?: PortalCampaign['client']; openPieceId?: string | null; onOpened?: () => void }> = ({ campaignId, brand, openPieceId, onOpened }) => {
   const [pieces, setPieces] = useState<CalendarPiece[] | undefined>(undefined);
   const [error, setError] = useState(false);
   const [sel, setSel] = useState<CalendarPiece | null>(null);
@@ -355,7 +355,8 @@ export const MisPiezas: React.FC<{ campaignId: string | null; brand?: PortalCamp
   useEffect(() => {
     if (!openPieceId || deepOpened.current || !pieces) return;
     const hit = pieces.find((p) => p.id === openPieceId);
-    if (hit) { deepOpened.current = true; setSel(hit); }
+    if (hit) { deepOpened.current = true; setSel(hit); onOpened?.(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPieceId, pieces]);
 
   if (pieces === undefined) return <div className="cal-state">Cargando tus piezas…</div>;
