@@ -1,0 +1,128 @@
+/* SOC — mundo propio del servicio. Sala de control: siempre oscura, magenta de Seguridad. Mismo lenguaje que Software/IA/Pentesting:
+   escena al medio, texto en las cuatro esquinas, persianas de 8 láminas. */
+.soc { --soc-mag: #ff2d78; --soc-vio: #a78bfa; --soc-cy: #00f0ff; background: #05070f; color: #fff; }
+.soc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.soc-pin { position: relative; height: 100svh; min-height: 620px; overflow: hidden; }
+.soc-stage { position: absolute; inset: 0; overflow: hidden; z-index: 1; --out: 0;
+    background: radial-gradient(110% 90% at 62% 50%, #1d0b27 0%, #0b0716 52%, #05070f 100%); }
+.soc-stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.028) 0 1px, transparent 1px 3px); }
+.soc-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%); }
+.soc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    opacity: calc(1 - var(--out) * .85); transform: scale(calc(1 - var(--out) * .06)); will-change: transform, opacity; }
+
+/* esquinas (idénticas a .sw-tl/.sw-tr/.sw-bl/.sw-br) */
+.soc-c { position: absolute; z-index: 4; }
+.soc-tl { left: clamp(20px, 3vw, 40px); top: clamp(88px, 12vh, 130px); }
+.soc-tr { right: clamp(20px, 3vw, 40px); top: clamp(96px, 13vh, 140px); max-width: 30ch; text-align: right; }
+.soc-bl { left: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); }
+.soc-br { right: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); text-align: right; }
+.soc-stage .soc-c { opacity: calc(1 - var(--out) * .9); }
+
+.soc-tag { display: inline-flex; align-items: center; gap: 10px; font: 500 11px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; color: rgba(255,255,255,.6); }
+.soc-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--soc-mag); animation: socBlink 2.4s ease-in-out infinite; }
+.soc-k { font: 500 11px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; color: var(--acc, var(--soc-mag)); display: block; }
+
+/* beats apilados en la misma celda (crossfade) */
+.soc-stack { display: grid; margin-top: 14px; }
+.soc-tr .soc-stack { margin-top: 0; justify-items: end; }
+.soc-beat, .soc-stack > .soc-p { grid-area: 1 / 1; opacity: 0; transform: translateY(18px); filter: blur(8px); pointer-events: none;
+    transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .7s cubic-bezier(.16,1,.3,1); }
+.soc-beat[data-on='true'], .soc-stack > .soc-p[data-on='true'] { opacity: 1; transform: none; filter: none; }
+.soc-h { margin: 12px 0 0; font: 500 clamp(36px, 4.8vw, 84px)/.96 var(--font-display, 'Geist', system-ui, sans-serif); letter-spacing: -.05em; color: #fff; }
+.soc-p { margin: 0; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.5; color: rgba(255,255,255,.78); }
+.soc-p-on { opacity: 1; }
+
+/* actos (abajo a la izquierda) y entregables (abajo a la derecha) */
+.soc-bl ul, .soc-br ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font: 500 11px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .12em; }
+.soc-bl[data-on] { opacity: 0; transition: opacity .7s; }
+.soc-stage .soc-bl[data-on='true'] { opacity: calc(1 - var(--out) * .9); }
+.soc-bl li { color: rgba(255,255,255,.34); transition: color .5s; }
+.soc-bl li b { margin-right: 12px; color: inherit; }
+.soc-bl li[data-s='now'] { color: #fff; }
+.soc-bl li[data-s='now'] b { color: var(--soc-mag); }
+.soc-bl li[data-s='done'] { color: rgba(0,240,255,.6); }
+.soc-br[data-on] { opacity: 0; transform: translateY(14px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); }
+.soc-stage .soc-br[data-on='true'] { opacity: calc(1 - var(--out) * .9); transform: none; }
+.soc-br ul { margin-top: 12px; justify-items: end; font: 400 clamp(13px, 1.05vw, 15px)/1.3 var(--font-body, system-ui, sans-serif); letter-spacing: 0; color: rgba(255,255,255,.82); }
+
+.soc-hint { position: absolute; z-index: 5; left: 50%; translate: -50% 0; bottom: clamp(26px, 4vh, 44px); display: grid; justify-items: center; gap: 4px;
+    font: 500 10px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.55);
+    opacity: var(--hint, 1); pointer-events: none; transition: opacity .5s; }
+.soc-hint svg { color: var(--soc-cy); animation: socChev 1.8s ease-in-out infinite; }
+
+/* capítulos a pantalla completa (debajo de la persiana) */
+.soc-layer { position: absolute; inset: 0; overflow: hidden; display: none; clip-path: polygon(0 0, 0 0, 0 0); contain: layout paint;
+    background: radial-gradient(75% 85% at var(--gx, 50%) var(--gy, 50%), color-mix(in srgb, var(--acc) 26%, transparent), transparent 62%), #05070f; }
+.soc-layer-in { position: absolute; inset: 0; will-change: transform; transform: translateZ(0); }
+.soc-layer::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.022) 0 1px, transparent 1px 3px); }
+.soc-layer .soc-k { color: var(--acc); }
+.soc-motif { position: absolute; left: 50%; top: 50%; width: min(78vmin, 780px); translate: -50% -50%; opacity: .62; pointer-events: none; }
+.soc-big { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; margin: 0; padding: 0 clamp(20px, 6vw, 120px); text-align: center; text-wrap: balance;
+    font: 500 clamp(44px, 9vw, 164px)/.92 var(--font-display, 'Geist', system-ui, sans-serif); letter-spacing: -.055em; color: #fff;
+    text-shadow: 0 2px 6px rgba(0,0,0,.7); will-change: transform, opacity;
+    transform: translateY(-50%); }
+.soc-big em { font-style: normal; color: var(--acc); }
+.soc-idx { font: 500 clamp(28px, 3vw, 44px)/1 'Geist Mono', ui-monospace, monospace; letter-spacing: -.02em; }
+.soc-idx b { font-weight: 500; color: rgba(255,255,255,.35); }
+
+/* cierre */
+.soc-reticle { position: absolute; left: 50%; top: 50%; width: min(120vmin, 980px); translate: -50% -50%; opacity: .5; pointer-events: none; }
+.soc-reticle circle { fill: none; stroke: rgba(255,45,120,.35); stroke-width: .6; }
+.soc-reticle circle:nth-child(2) { stroke-dasharray: 3 5; animation: socSpin 40s linear infinite; transform-origin: center; }
+.soc-reticle path { stroke: var(--soc-mag); stroke-width: 1.4; fill: none; }
+.soc-ret-spin { animation: socSpin 14s linear infinite; transform-origin: center; }
+.soc-ret-dot { fill: var(--soc-mag); animation: socBlink 2.4s ease-in-out infinite; }
+.soc-cta-mid { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; translate: 0 -50%; display: grid; justify-items: center; gap: 22px; padding: 0 clamp(20px, 6vw, 120px); text-align: center; }
+.soc-big-flow { position: static; padding: 0; transform: none; font-size: clamp(44px, 8vw, 140px); }
+.soc-lead { margin: 0; max-width: 46ch; font-size: clamp(15px, 1.3vw, 19px); line-height: 1.55; color: rgba(255,255,255,.75); }
+.soc-cta-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+/* motivos animados (vector puro, sin filtros) */
+.mo-ring { fill: none; stroke: var(--acc, #00f0ff); stroke-width: .7; opacity: .5; animation: moRing 3.6s cubic-bezier(.16,1,.3,1) infinite; }
+.mo-sweep { stroke: var(--acc, #00f0ff); stroke-width: 1.2; opacity: .8; animation: socSpin 6s linear infinite; }
+.mo-core { fill: var(--acc, #00f0ff); animation: socBlink 2.4s ease-in-out infinite; }
+.mo-link { stroke: var(--acc, #a78bfa); stroke-width: .8; opacity: .4; stroke-dasharray: 3 4; animation: moLink 5s ease-in-out infinite; }
+.mo-dot { fill: var(--acc, #a78bfa); animation: moConv 5s cubic-bezier(.16,1,.3,1) infinite; transform: translate(var(--x), var(--y)); }
+.mo-merge { fill: none; stroke: var(--acc, #a78bfa); stroke-width: 1.6; animation: moMerge 5s cubic-bezier(.16,1,.3,1) infinite; }
+.mo-shield { fill: none; stroke: var(--acc, #ff2d78); stroke-width: 2.2; stroke-linejoin: round; stroke-dasharray: 1; animation: moDraw 5.5s cubic-bezier(.45,0,.2,1) infinite; }
+.mo-check { fill: none; stroke: var(--acc, #ff2d78); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: moDraw2 5.5s cubic-bezier(.45,0,.2,1) infinite; }
+.mo-horizon { stroke: var(--acc, #00f0ff); stroke-width: 1.2; opacity: .8; }
+.mo-sun { fill: var(--acc, #00f0ff); opacity: .85; animation: moSun 6s ease-in-out infinite; }
+.mo-ray { stroke: var(--acc, #00f0ff); stroke-width: .8; opacity: .3; transform-origin: 0 40px; animation: socBlink 3s ease-in-out infinite; }
+
+@keyframes socBlink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes socSpin { to { transform: rotate(360deg); } }
+@keyframes socChev { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(4px); } }
+@keyframes moRing { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(1.18); opacity: 0; } }
+@keyframes moConv { 0%, 12% { transform: translate(var(--x), var(--y)); } 52%, 70% { transform: translate(0, 0); } 100% { transform: translate(var(--x), var(--y)); } }
+@keyframes moLink { 0%, 12% { opacity: .5; } 52%, 70% { opacity: 0; } 100% { opacity: .5; } }
+@keyframes moMerge { 0%, 40% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1); opacity: 1; } 100% { transform: scale(5.6); opacity: 0; } }
+@keyframes moDraw { 0% { stroke-dashoffset: 1; } 40%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes moDraw2 { 0%, 35% { stroke-dashoffset: 1; } 62%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+@keyframes moSun { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(-8px); } }
+
+/* celular / reduced-motion: capítulos apilados */
+.soc-stacked .soc-stage { position: relative; height: 100svh; min-height: 620px; }
+.soc-flow { position: relative; height: 100svh; min-height: 560px; }
+.soc-flow .soc-layer { display: block; clip-path: none; }
+.soc-flow .soc-big { opacity: 1; }
+
+@media (max-width: 860px) {
+    .soc-tr { max-width: 26ch; top: auto; bottom: clamp(70px, 11vh, 120px); }
+    .soc-stage .soc-tr { display: none; }
+    .soc-layer .soc-tr { top: auto; bottom: clamp(70px, 12vh, 130px); max-width: 28ch; }
+    .soc-h { font-size: clamp(32px, 9vw, 46px); }
+    .soc-tl { top: 84px; }
+    .soc-stage .soc-br, .soc-stage .soc-bl { display: none; }
+    .soc-big { font-size: clamp(40px, 12vw, 72px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .soc-beat, .soc-stack > .soc-p, .soc-br[data-on], .soc-bl[data-on] { transition: none; }
+    .soc-tag i, .soc-ret-dot, .soc-ret-spin, .soc-reticle circle, .soc-hint svg, [class^='mo-'] { animation: none; }
+}
+
+/* capítulo con dispositivo 21st (Remotion): ocupa la capa, el dispositivo y su texto los pone el componente */
+.soc-dev { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; }

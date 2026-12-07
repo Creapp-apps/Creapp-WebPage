@@ -18,7 +18,10 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.5.0",
     "@react-three/postprocessing": "^3.0.4",
+    "@remotion/captions": "^4.0.481",
+    "@remotion/google-fonts": "^4.0.481",
     "@remotion/player": "^4.0.481",
+    "@remotion/transitions": "^4.0.481",
     "@sentry/react": "^11.4.0",
     "@supabase/supabase-js": "^2.99.1",
     "@types/react-signature-canvas": "^1.0.7",
@@ -26,6 +29,7 @@
     "@vercel/functions": "^3.12.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "@xyflow/react": "^13.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",
@@ -47,7 +51,8 @@
     "react-signature-canvas": "^1.1.0-alpha.2",
     "remotion": "^4.0.481",
     "tailwind-merge": "^3.4.0",
-    "three": "^0.182.0"
+    "three": "^0.182.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@remotion/cli": "^4.0.481",

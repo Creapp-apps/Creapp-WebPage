@@ -39,7 +39,6 @@ const FRENTE_HEX: Record<ServiceGroup, string> = {
 const SERVICE_ICON: Record<string, LucideIcon> = {
     software: Code,
     ia: Sparkles,
-    'apis-escala': Share2,
     pentesting: ShieldAlert,
     soc: Radar,
     auditorias: ClipboardCheck,

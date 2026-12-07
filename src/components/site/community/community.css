@@ -1,0 +1,25 @@
+/* Community Management — reutiliza soc.css (esquinas, persianas, capítulos). Solo suma los motivos propios. Cian + magenta. */
+.cm-dot { fill: var(--acc, #00f0ff); opacity: .45; animation: cmPulse 3.2s ease-in-out infinite; }
+.cm-hot { opacity: 1; }
+.cm-flow { fill: none; stroke: var(--acc, #00f0ff); stroke-width: 1.2; stroke-dasharray: 3 4; animation: cmDash 3s linear infinite; }
+.cm-phone { fill: none; stroke: var(--acc, #ff2d78); stroke-width: 1.4; transform: rotate(var(--r, 0deg)); transform-origin: 0 0; animation: cmFan 4.6s cubic-bezier(.16,1,.3,1) infinite; }
+.cm-play { fill: var(--acc, #ff2d78); animation: socBlink 2.4s ease-in-out infinite; }
+.cm-cell { fill: none; stroke: var(--acc, #00f0ff); stroke-width: 1; opacity: .35; animation: cmPulse 3.6s ease-in-out infinite; }
+.cm-on { fill: var(--acc, #00f0ff); opacity: .8; }
+.cm-today { fill: none; stroke: #fff; stroke-width: 1.6; animation: cmToday 7s steps(1) infinite; }
+.cm-bub { fill: none; stroke: var(--acc, #a78bfa); stroke-width: 1.4; opacity: .8; animation: cmPulse 3s ease-in-out infinite; }
+.cm-rep { stroke: #00f0ff; animation-delay: .8s; }
+.cm-type { fill: var(--acc, #a78bfa); animation: socBlink 1.2s ease-in-out infinite; }
+
+@keyframes cmPulse { 0%, 100% { opacity: .25; } 50% { opacity: .95; } }
+@keyframes cmDash { to { stroke-dashoffset: -14; } }
+@keyframes cmFan { 0%, 100% { transform: rotate(0deg) translateY(0); } 45% { transform: rotate(var(--r)) translateY(-6px); } }
+@keyframes cmToday { 0% { transform: translate(0, 0); } 14% { transform: translate(22px, 0); } 28% { transform: translate(44px, 0); } 42% { transform: translate(66px, 22px); } 57% { transform: translate(88px, 44px); } 71% { transform: translate(110px, 44px); } 85% { transform: translate(132px, 66px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .cm-dot, .cm-flow, .cm-phone, .cm-play, .cm-cell, .cm-today, .cm-bub, .cm-type { animation: none; }
+}
+
+/* teléfono realista (21st mg-dev-phone-feed) detrás del canvas: centrado sobre el recuadro de la escena */
+.soc-phonelayer .dv-frame { position: absolute; left: 50%; top: calc(max(232px, 26svh) + 273px); translate: -50% -50%; width: 900px; max-width: none; }
+@media (max-width: 860px) { .soc-phonelayer .dv-frame { top: calc(190px + 186px); width: 520px; } }

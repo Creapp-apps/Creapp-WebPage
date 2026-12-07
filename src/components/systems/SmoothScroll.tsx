@@ -37,6 +37,7 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
         });
 
         lenisRef.current = lenis;
+        (window as unknown as { __lenis?: Lenis }).__lenis = lenis;   // lo usan las escenas pinneadas para trabar/liberar el scroll
 
         // Sync Lenis with GSAP ScrollTrigger
         lenis.on('scroll', ScrollTrigger.update);
@@ -53,6 +54,7 @@ export const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
             gsap.ticker.remove(tickerCallback);
             lenis.destroy();
             lenisRef.current = null;
+            delete (window as unknown as { __lenis?: Lenis }).__lenis;
         };
     }, []);
 

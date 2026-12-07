@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { SplitText } from 'gsap/SplitText';
 import { ContactForm } from '../components/ui/ContactForm';
 import { Reveal } from '../components/site/Chapter';
-import RocketHero from '../components/site/RocketHero';
+const RocketHero = React.lazy(() => import('../components/site/RocketHero'));
 import { ParallaxLayer, PinScrub, SplitReveal, TextReveal, RevealIn, gsap, prefersReducedMotion, refreshScrollTriggers, onFontsAndLayoutReady, GSAP_EASE, DUR, STAGGER } from '../components/site/motion';
 import { useSiteChrome } from '../components/site/SiteShell';
 import EcosystemOrbital from '../components/site/EcosystemOrbital';
@@ -18,7 +18,7 @@ gsap.registerPlugin(SplitText);
 
 // Home institucional: CreAPP · Software & Agentic Lab. Posicionamiento +
 // metodología (agentic) + índice de servicios + prueba en vivo (motor,
-// productos, clientes) + nosotros + contacto. Los 9 servicios viven en sus
+// productos, clientes) + nosotros + contacto. Los 7 servicios viven en sus
 // propias rutas (ServicePage); acá solo se indexan.
 
 const HomePage: React.FC = () => {
@@ -129,7 +129,7 @@ const HomePage: React.FC = () => {
                         </div>
                         <div className="cw-hero-orb">
                             <ParallaxLayer speed={0.14} className="cw-hero-rocket">
-                                <RocketHero />
+                                <React.Suspense fallback={<div style={{ minHeight: 360 }} aria-hidden="true" />}><RocketHero /></React.Suspense>
                             </ParallaxLayer>
                         </div>
                     </div>

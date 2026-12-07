@@ -83,8 +83,8 @@ export const AREAS: Area[] = [
         lead: 'Entender tu exposición y reducirla. Evaluamos tus sistemas, te damos un informe claro priorizado por severidad y un plan concreto de qué resolver primero — con recomendaciones accionables, sin tecnicismos vacíos.',
         subs: [
             { t: 'Análisis de Vulnerabilidades', d: 'Identificamos y priorizamos los puntos débiles de tus sistemas, aplicaciones e infraestructura.' },
-            { t: 'Informes SOC', d: 'Reportes de seguridad para tener visibilidad continua de lo que ocurre en tu entorno.' },
-            { t: 'Auditorías de Seguridad', d: 'Evaluación de la postura de seguridad de tus apps, infraestructura y procesos.' },
+            { t: 'Análisis SOC', d: 'Agentes autónomos que hacen guardia sobre tu entorno, detectan y contienen incidentes mientras tu equipo descansa.' },
+            { t: 'Auditorías de Seguridad', d: 'Evaluación de la postura de tus apps, infraestructura y procesos, y reportes sobre las herramientas que ya usás.' },
             { t: 'Plan de remediación', d: 'Qué arreglar, en qué orden y por qué — con re-test de verificación al cerrar.' },
         ],
         deliverables: ['Informe priorizado por severidad', 'Recomendaciones accionables', 'Plan de remediación', 'Re-test de verificación'],

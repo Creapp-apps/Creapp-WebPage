@@ -12,7 +12,6 @@ import { Gfx, reducedMotion, useLive } from './iso';
 const TECH: Record<string, string[]> = {
     software: ['API REST', 'AUTH / JWT', 'POSTGRES', 'CI / CD'],
     ia: ['LLM', 'RAG', 'VECTOR DB', 'EVALS'],
-    'apis-escala': ['REST', 'GATEWAY', 'RATE LIMIT', 'OBSERVAB.'],
     pentesting: ['OWASP', 'RECON', 'FUZZING', 'REPORTE'],
     soc: ['SIEM', 'ALERTAS', 'IOC', 'TRIAGE'],
     auditorias: ['ISO 27001', 'CONTROLES', 'EVIDENCIA', 'INFORME'],
@@ -630,7 +629,6 @@ export const IncludesFor: React.FC<{ slug: string; items: { t: string }[] }> = (
     if (slug === 'pentesting') return <PentestRadar />;
     if (slug === 'soc') return <SocRack mode="alert" />;
     if (slug === 'ia') return <BrainTraining />;
-    if (slug === 'apis-escala') return <ApiGateway />;
     if (slug === 'auditorias') return <ControlsAudit />;
     if (slug === 'community') return <ContentCalendar />;
     return <IncludesFigure slug={slug} items={items} />;
@@ -640,7 +638,6 @@ export const DeliverablesFor: React.FC<{ slug: string; items: string[] }> = ({ s
     if (slug === 'pentesting') return <PentestShield items={items} />;
     if (slug === 'soc') return <SocRack mode="protected" />;
     if (slug === 'ia') return <ChatbotProof />;
-    if (slug === 'apis-escala') return <ApiHandshake />;
     if (slug === 'community') return <GrowthReport />;
     return <DeliverablesFigure items={items} />;
 };

@@ -8,8 +8,8 @@ import PwaSplashScreen from './components/systems/PwaSplashScreen';
 import SiteShell from './components/site/SiteShell';
 
 // Lazy loading de vistas para evitar cargar 4MB de golpe en dispositivos móviles
-const HomePage = React.lazy(() => import('./pages/HomePage'));
 const ServicePage = React.lazy(() => import('./components/site/ServicePage'));
+const Home = React.lazy(() => import('./pages/LabPrototype'));
 const ProposalView = React.lazy(() => import('./pages/ProposalView'));
 const ContractView = React.lazy(() => import('./pages/ContractView'));
 const AdminLogin = React.lazy(() => import('./pages/admin/AdminLogin'));
@@ -185,9 +185,14 @@ const App: React.FC = () => {
                   <Routes>
                     {/* Public Routes — sitio con shell persistente + transición de ruta */}
                     <Route element={<SiteShell />}>
-                      <Route path="/" element={<HomePage />} />
+                      <Route path="/lab/soc" element={<Navigate to="/seguridad/soc" replace />} />
+                      <Route path="/lab/audit" element={<Navigate to="/seguridad/auditorias" replace />} />
+                      <Route path="/lab/community" element={<Navigate to="/marketing/community" replace />} />
+                      <Route path="/lab/ads" element={<Navigate to="/marketing/publicidad" replace />} />
                       <Route path="/:group/:slug" element={<ServicePageRoute />} />
                     </Route>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/lab" element={<Navigate to="/" replace />} />
                     <Route path="/propuesta/:slug" element={<ProposalView />} />
                     <Route path="/contrato/:id" element={<ContractView />} />
 

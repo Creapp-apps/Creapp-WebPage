@@ -3976,3 +3976,8 @@ html[data-site][data-theme="light"] {
         font-size: 11px;
     }
 }
+
+/* Software · del brief al deploy (bloque 21st.dev en @remotion/player) */
+.cw-clid-sec .cw-lead { max-width: 60ch; }
+.cw-clid { position: relative; margin-top: 36px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line, rgba(255,255,255,.14)); background: #05070f; aspect-ratio: 16 / 9; }
+.cw-clid-note { position: absolute; left: 16px; bottom: 12px; font: 500 10px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; color: rgba(255,255,255,.45); pointer-events: none; }

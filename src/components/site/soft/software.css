@@ -1,0 +1,57 @@
+/* Software · escenario cinematográfico. Siempre oscuro; violeta de Desarrollo. */
+.sw-stage { position: relative; height: 100svh; min-height: 620px; overflow: hidden; color: #fff;
+    background: radial-gradient(100% 90% at 62% 50%, #1a1038 0%, #0a0818 55%, #05070f 100%); }
+.sw-grid { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(rgba(139,92,246,.07) 1px, transparent 1px) 0 0 / 56px 56px, linear-gradient(90deg, rgba(139,92,246,.07) 1px, transparent 1px) 0 0 / 56px 56px;
+    mask-image: radial-gradient(90% 80% at 55% 50%, #000 30%, transparent 85%); -webkit-mask-image: radial-gradient(90% 80% at 55% 50%, #000 30%, transparent 85%); }
+.sw-cam { position: absolute; left: 0; top: 0; width: min(100vw, 177.78svh); aspect-ratio: 16 / 9; transform-origin: 0 0; }
+.sw-bob { width: 100%; height: 100%; animation: swBob 8s ease-in-out infinite; }
+@keyframes swBob { 0%, 100% { transform: translateY(-.35%); } 50% { transform: translateY(.35%); } }
+
+.sw-k { display: block; font: 500 11px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; color: rgba(255,255,255,.55); }
+.sw-tl, .sw-tr, .sw-bl, .sw-br { position: absolute; z-index: 4; opacity: 0; transform: translateY(18px); filter: blur(8px);
+    transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .7s cubic-bezier(.16,1,.3,1); }
+.sw-tl[data-on='true'], .sw-tr[data-on='true'], .sw-bl[data-on='true'], .sw-br[data-on='true'] { opacity: 1; transform: none; filter: none; }
+.sw-tl { left: clamp(20px, 3vw, 40px); top: clamp(88px, 12vh, 130px); }
+.sw-title { margin: 14px 0 0; font: 500 clamp(40px, 5.4vw, 96px)/.94 var(--font-display, 'Geist', system-ui, sans-serif); letter-spacing: -.055em; color: #fff; }
+.sw-title em { font-style: normal; background: linear-gradient(100deg, #c4b5fd, #8b5cf6 55%, #ff2d78); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sw-tr { right: clamp(20px, 3vw, 40px); top: clamp(96px, 13vh, 140px); max-width: 30ch; text-align: right; display: grid; gap: 18px; justify-items: end; }
+.sw-tr p { margin: 0; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.5; color: rgba(255,255,255,.78); }
+.sw-cta { display: inline-flex; align-items: center; gap: 10px; padding: 13px 18px; border-radius: 8px; border: 1px solid rgba(255,255,255,.28); background: rgba(139,92,246,.9); color: #fff; font: 500 12px/1 'Geist Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.sw-cta:hover { background: #7c4dff; }
+.sw-bl { left: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); }
+.sw-br { right: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); text-align: right; }
+.sw-bl ul, .sw-br ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 7px; font-size: clamp(13px, 1.05vw, 15px); color: rgba(255,255,255,.82); }
+.sw-bl li b { font: 500 11px 'Geist Mono', ui-monospace, monospace; color: #8b5cf6; margin-right: 10px; }
+.sw-hint { position: absolute; z-index: 4; left: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); font: 400 11px 'Geist Mono', ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); opacity: 0; transition: opacity .5s; }
+.sw-hint[data-on='true'] { opacity: 1; }
+.sw-note { position: absolute; z-index: 4; left: 50%; bottom: 14px; translate: -50% 0; font: 500 10px 'Geist Mono', ui-monospace, monospace; letter-spacing: .16em; color: rgba(255,255,255,.3); }
+
+@media (max-width: 860px) {
+    .sw-tr { max-width: 26ch; top: auto; bottom: clamp(150px, 26vh, 230px); }
+    .sw-tl { top: 84px; }
+    .sw-br { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sw-bob { animation: none; }
+    .sw-tl, .sw-tr, .sw-bl, .sw-br { transition: none; }
+}
+
+/* Cierre (a través de la persiana) */
+.sw-cta-layer { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: radial-gradient(70% 80% at 18% 8%, rgba(139,92,246,.30), transparent 62%), radial-gradient(60% 70% at 90% 100%, rgba(255,45,120,.14), transparent 60%), #05070f; clip-path: polygon(0 0, 0 0, 0 0); }
+.sw-cta-box { position: relative; width: min(100vw, 177.78svh); aspect-ratio: 16 / 9; container-type: size; }
+.sw-cta-hit { position: absolute; left: 56cqw; width: 38cqw; bottom: 5cqw; height: 6.4cqw; border-radius: 4cqw; background: transparent; border: 0; cursor: pointer; }
+.sw-cta-hit:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* Celular: sección anclada con sticky (más alta que la pantalla) + cierre en vertical */
+@media (pointer: coarse) {
+    .sw-touch-wrap { height: calc(100svh + 190svh); position: relative; }
+    .sw-touch-wrap > .sw-stage { position: sticky; top: 0; }
+}
+
+/* Cierres en vertical (celular): la caja ocupa toda la pantalla y el área de toque cubre el botón de abajo (compartido por IA, Pentesting y Software) */
+@media (pointer: coarse) {
+    .sw-cta-box--p { width: 100vw; height: 100svh; aspect-ratio: auto; }
+    .sw-cta-box--p .stamp { display: none; }
+    .sw-cta-box--p .sw-cta-hit { left: 6cqw; width: 88cqw; bottom: 4.5cqh; height: 7.5cqh; right: auto; }
+}

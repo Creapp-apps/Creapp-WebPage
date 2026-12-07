@@ -22,7 +22,6 @@ const FRENTE_HEX: Record<ServiceGroup, string> = {
 const PLANET_LABEL: Record<string, string> = {
     software: 'Software',
     ia: 'IA',
-    'apis-escala': 'APIs',
     pentesting: 'Pentesting',
     soc: 'SOC',
     auditorias: 'Auditorías',

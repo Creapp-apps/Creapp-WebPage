@@ -12,6 +12,14 @@ import { AuditGraphic, SocGraphic } from './SecurityGraphics';
 import { DeliverablesFor, IncludesFor } from './SectionFigures';
 import './site.css';
 
+const SoftwareHero = React.lazy(() => import('./soft/SoftwareHero'));
+const AiHero = React.lazy(() => import('./soft/AiHero'));
+const PentestHero = React.lazy(() => import('./soft/PentestHero'));
+const SocExperience = React.lazy(() => import('./soc/SocExperience'));
+const AuditExperience = React.lazy(() => import('./audit/AuditExperience'));
+const CommunityExperience = React.lazy(() => import('./community/CommunityExperience'));
+const AdsExperience = React.lazy(() => import('./ads/AdsExperience'));
+
 const GRAPHICS: Record<string, React.FC> = {
     software: SoftwareGraphic,
     ia: AgentDemo,
@@ -38,6 +46,51 @@ const ServicePage: React.FC<ServicePageProps> = ({ group, slug }) => {
     }, [service]);
 
     if (!service) return <Navigate to="/" replace />;
+
+    // Software es una experiencia de una sola pieza: el hero cinematográfico ya contiene qué incluye, qué te llevás y el cierre (CTA).
+    if (service.slug === 'software') {
+        return (
+            <main id="contenido">
+                <React.Suspense fallback={<div style={{ height: '100svh', minHeight: 620, background: 'radial-gradient(100% 90% at 62% 50%, #1a1038 0%, #0a0818 55%, #05070f 100%)' }} />}>
+                    <SoftwareHero service={service} />
+                </React.Suspense>
+            </main>
+        );
+    }
+
+    if (service.slug === 'ia') {
+        return (
+            <main id="contenido">
+                <React.Suspense fallback={<div style={{ height: '100svh', minHeight: 620, background: 'radial-gradient(90% 80% at 22% 48%, #101a3a 0%, #0a0818 50%, #05070f 100%)' }} />}>
+                    <AiHero service={service} />
+                </React.Suspense>
+            </main>
+        );
+    }
+
+    if (service.slug === 'pentesting') {
+        return (
+            <main id="contenido">
+                <React.Suspense fallback={<div style={{ height: '100svh', minHeight: 620, background: 'radial-gradient(90% 80% at 24% 40%, #0d1830 0%, #080714 55%, #04060d 100%)' }} />}>
+                    <PentestHero service={service} />
+                </React.Suspense>
+            </main>
+        );
+    }
+
+    // Análisis SOC, Auditorías, Community Management y Publicidad & Campañas: experiencias propias (escena al medio, esquinas y persianas).
+    // Cada una devuelve su propio <main id="contenido">.
+    const EXPERIENCES: Record<string, React.LazyExoticComponent<React.ComponentType<{ service: typeof service }>>> = {
+        soc: SocExperience, auditorias: AuditExperience, community: CommunityExperience, publicidad: AdsExperience,
+    };
+    const Experience = EXPERIENCES[service.slug];
+    if (Experience) {
+        return (
+            <React.Suspense fallback={<main id="contenido"><div style={{ height: '100svh', minHeight: 620, background: 'radial-gradient(110% 90% at 62% 50%, #1d0b27 0%, #0b0716 52%, #05070f 100%)' }} /></main>}>
+                <Experience service={service} />
+            </React.Suspense>
+        );
+    }
 
     const Graphic = GRAPHICS[service.graphicKey];
 
