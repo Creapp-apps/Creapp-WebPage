@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Users, Eye, BarChart3, Heart, MessageCircle, Send, Bookmark, Instagram } from 'lucide-react';
+import { RefreshCw, Users, Eye, BarChart3, Heart, MessageCircle, Send, Bookmark, Instagram, Play } from 'lucide-react';
 import { getMyInsights } from '@/lib/insightsService';
 import { freshnessLabel, topPieces } from '@/lib/insightsMapper';
 import type { InsightsResult } from '@/lib/insightsService';
@@ -51,7 +51,7 @@ const PieceCardRow: React.FC<{ piece: PieceInsight }> = ({ piece }) => (
   <div className="ins-piece">
     {piece.coverUrl
       ? <img className="ins-piece-cover" src={piece.coverUrl} alt="" loading="lazy" />
-      : <div className="ins-piece-cover ins-piece-nocover" />}
+      : <div className="ins-piece-cover ins-piece-nocover"><Play size={18} fill="currentColor" /></div>}
     <div className="ins-piece-body">
       {piece.caption && <p className="ins-piece-cap">{piece.caption}</p>}
       <div className="ins-piece-metrics">
@@ -77,6 +77,8 @@ export const PortalInsights: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState(false);
   const [sortBy, setSortBy] = useState<'reach' | 'saved'>('reach');
+  // ?debug=1 en la URL: muestra los errores que devolvió Meta (solo para la agencia).
+  const debug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1';
 
   const load = useCallback(() => {
     setError(false);
@@ -143,7 +145,7 @@ export const PortalInsights: React.FC = () => {
           {payload.account.map((m) => <StatTile key={m.key} metric={m} />)}
         </div>
         {payload.account.length === 0 && payload.followerCount == null && (
-          <p className="ins-note">Todavía no hay métricas de cuenta para mostrar.</p>
+          <p className="ins-note">Instagram todavía no nos entregó las métricas de tu cuenta. Aparecen apenas haya actividad suficiente; probá actualizar en un rato.</p>
         )}
       </section>
 
@@ -158,7 +160,25 @@ export const PortalInsights: React.FC = () => {
         {sortedPieces.length > 0
           ? <div className="ins-pieces">{sortedPieces.map((p) => <PieceCardRow key={p.mediaId} piece={p} />)}</div>
           : <p className="ins-note">Cuando publiquemos tus primeras piezas, vas a ver acá su rendimiento.</p>}
+        {sortedPieces.length > 0 && sortedPieces.every((p) => p.reach == null && p.likes == null) && (
+          <p className="ins-note">Instagram todavía no entregó las métricas de estas piezas. Suelen aparecer unas horas después de publicar.</p>
+        )}
       </section>
+
+      {debug && (
+        <section className="ins-sec ins-debug">
+          <h2 className="ins-sec-title">Diagnóstico (agencia)</h2>
+          {(payload.diagnostics ?? []).length === 0
+            ? <p className="ins-note">Sin errores de Graph en la última consulta.</p>
+            : (
+              <ul>
+                {(payload.diagnostics ?? []).map((d, i) => (
+                  <li key={i}><code>{d.scope}</code> · {d.code ?? '—'}{d.sub ? `/${d.sub}` : ''} · {d.msg}</li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
     </div>
   );
 };

@@ -29,6 +29,8 @@ export type InsightsPayload = {
   pieces: PieceInsight[];
   followerCount: number | null;
   needsConnection: boolean;
+  /** Errores que devolvió Graph (solo para diagnóstico de la agencia; ?debug=1). */
+  diagnostics?: { scope: string; code?: number; sub?: number; msg: string }[];
 };
 
 // Crudo de Graph.

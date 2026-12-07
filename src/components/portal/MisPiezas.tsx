@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Download, Facebook, Film, Images, Link2, Mail, MessageCircle, Send, Share2, X } from 'lucide-react';
+import { Check, Download, Facebook, Link2, Mail, MessageCircle, Send, Share2, X } from 'lucide-react';
 import { getMyShowroomPieces, fetchPieceBlob, downloadBlob, subscribeMyShowroom } from '@/lib/showroomService';
 import { planShare, nextFallback, type ShareMode, type ShareCaps } from '@/lib/sharePiece';
 import type { CalendarPiece } from '@/lib/calendarTypes';
@@ -10,6 +10,7 @@ const XGlyph = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M18.244 2H21.5l-7.5 8.57L22.8 22h-6.9l-5.4-7.06L4.3 22H1l8.02-9.17L1.2 2h7.07l4.88 6.45L18.244 2Zm-1.2 18h1.9L7.04 3.9H5.0L17.044 20Z" /></svg>
 );
 import { PortalVideo } from '@/components/portal/PortalVideo';
+import { PieceThumb } from '@/components/portal/PieceThumb';
 
 const TYPE_LABEL: Record<string, string> = { reel: 'Reel', carousel: 'Carrusel', story: 'Historia' };
 
@@ -33,25 +34,9 @@ const toFile = (b: Blobbed): File => {
   return new File([b.blob], b.filename, { type: /^(video|image)\//.test(t) ? t : 'video/mp4' });
 };
 
-const Cover: React.FC<{ piece: CalendarPiece }> = ({ piece }) => {
-  const [broken, setBroken] = useState(false);
-  const [vidBroken, setVidBroken] = useState(false);
-  // Sin portada (historias): el primer frame del MP4 hace de tapa.
-  const videoSrc = piece.type !== 'carousel' ? piece.mediaUrls[0] : undefined;
-  const ph = <div className="mp-ph">{piece.type === 'carousel' ? <Images size={26} /> : <Film size={26} />}</div>;
-  return (
-    <div className="mp-cover">
-      {piece.coverUrl && !broken
-        ? <img src={piece.coverUrl} alt="" loading="lazy" onError={() => setBroken(true)} />
-        : videoSrc && !vidBroken
-          ? <>
-              {ph}
-              <video className="mp-vidthumb" src={`${videoSrc}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden onError={() => setVidBroken(true)} />
-            </>
-          : ph}
-    </div>
-  );
-};
+const Cover: React.FC<{ piece: CalendarPiece }> = ({ piece }) => (
+  <div className="mp-cover"><PieceThumb piece={piece} /></div>
+);
 
 type WaitMode = 'share' | 'download' | 'open';
 const WAIT_MSGS: Record<WaitMode, string[]> = {
