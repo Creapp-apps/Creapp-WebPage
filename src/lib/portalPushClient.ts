@@ -47,29 +47,56 @@ export async function getPushState(): Promise<PushState> {
   }
 }
 
-/** Pide permiso, suscribe y registra la suscripción en el servidor. Lanza Error con mensaje legible. */
-export async function enablePush(): Promise<void> {
-  const keyRes = await fetch('/api/portal/push-subscribe');
-  const { publicKey, enabled } = (await keyRes.json().catch(() => ({}))) as { publicKey?: string; enabled?: boolean };
-  if (!publicKey || !enabled) throw new Error('Los avisos todavía no están disponibles. Probá más tarde.');
-
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('No diste permiso para las notificaciones.');
-
-  const reg = await getRegistration();
-  await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) }));
-
+async function postSubscription(sub: PushSubscription): Promise<boolean> {
   const res = await fetch('/api/portal/push-subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await bearer()}` },
     body: JSON.stringify({ subscription: sub.toJSON() }),
   });
-  if (!res.ok) {
-    await sub.unsubscribe().catch(() => undefined);
+  return res.ok;
+}
+
+async function getPublicKey(): Promise<string> {
+  const keyRes = await fetch('/api/portal/push-subscribe');
+  const { publicKey, enabled } = (await keyRes.json().catch(() => ({}))) as { publicKey?: string; enabled?: boolean };
+  if (!publicKey || !enabled) throw new Error('Los avisos todavía no están disponibles. Probá más tarde.');
+  return publicKey;
+}
+
+async function subscribeAndRegister(unsubOnFail = true): Promise<void> {
+  const publicKey = await getPublicKey();
+  const reg = await getRegistration();
+  await navigator.serviceWorker.ready;
+  const sub =
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(publicKey) }));
+  if (!(await postSubscription(sub))) {
+    if (unsubOnFail) await sub.unsubscribe().catch(() => undefined);
     throw new Error('No pudimos activar los avisos. Probá de nuevo en un momento.');
+  }
+}
+
+/** Pide permiso, suscribe y registra la suscripción en el servidor. Lanza Error con mensaje legible. */
+export async function enablePush(): Promise<void> {
+  await getPublicKey();
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('No diste permiso para las notificaciones.');
+  await subscribeAndRegister();
+}
+
+/**
+ * Al abrir el portal: si el permiso ya está concedido, vuelve a registrar la suscripción
+ * (idempotente) y, si el navegador la perdió, la recrea en silencio (sin pedir permiso de nuevo).
+ */
+export async function syncPush(): Promise<PushState> {
+  const st = await getPushState();
+  if (st === 'unsupported' || st === 'ios-install' || st === 'denied') return st;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return st;
+  try {
+    await subscribeAndRegister(false); // sync silencioso: nunca borra una suscripción válida
+    return 'on';
+  } catch {
+    return st;
   }
 }
 

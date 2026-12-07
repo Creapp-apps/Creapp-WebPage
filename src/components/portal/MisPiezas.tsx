@@ -18,10 +18,16 @@ const dateLabel = (d: Date | null): string =>
 
 // Compartir archivo (mobile): solo ahí sirve prefetchear el blob.
 const canShareFile = typeof navigator !== 'undefined' && !!navigator.canShare && (() => {
-  try { return navigator.canShare({ files: [new File([], 'x.mp4', { type: 'video/mp4' })] }); } catch { return false; }
+  try { return navigator.canShare({ files: [new File(['x'], 'x.mp4', { type: 'video/mp4' })] }); } catch { return false; }
 })();
 
 type Blobbed = { blob: Blob; filename: string };
+
+// El proxy puede devolver application/octet-stream y canShare({files}) lo rechaza: forzar video/mp4.
+const toFile = (b: Blobbed): File => {
+  const t = b.blob.type || '';
+  return new File([b.blob], b.filename, { type: /^(video|image)\//.test(t) ? t : 'video/mp4' });
+};
 
 const Cover: React.FC<{ piece: CalendarPiece }> = ({ piece }) => {
   const [broken, setBroken] = useState(false);
@@ -148,7 +154,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
       canShareFiles: (f: File) => !!(navigator.canShare && navigator.canShare({ files: [f] })),
       canShareUrl: typeof navigator.share === 'function',
     };
-    const file = preArg ? new File([preArg.blob], preArg.filename, { type: preArg.blob.type || 'video/mp4' }) : null;
+    const file = preArg ? toFile(preArg) : null;
     let mode: ShareMode | null = isCarousel ? 'link' : planShare({ file, permalink: piece.permalink, caps });
     while (mode) {
       if (mode === 'link' && !link) mode = 'menu';
@@ -182,7 +188,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     // Con el archivo por el compartir del sistema, WhatsApp ofrece Estado y chats con el video.
     if (!isCarousel && canShareFile) {
       if (!pre) { setMenu(false); setWait('share'); return; } // aviso de espera → "Enviar ahora"
-      const file = new File([pre.blob], pre.filename, { type: pre.blob.type || 'video/mp4' });
+      const file = toFile(pre);
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: 'Mi pieza', text: piece.caption ?? '' });

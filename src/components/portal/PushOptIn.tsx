@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, BellOff, BellRing, Share } from 'lucide-react';
-import { disablePush, enablePush, getPushState, type PushState } from '@/lib/portalPushClient';
+import { disablePush, enablePush, getPushState, syncPush, type PushState } from '@/lib/portalPushClient';
 
 /** Tarjeta para activar los avisos de "tu pieza ya salió" en este dispositivo. */
 export const PushOptIn: React.FC = () => {
@@ -9,7 +9,13 @@ export const PushOptIn: React.FC = () => {
   const [err, setErr] = useState<string | null>(null);
 
   const refresh = useCallback(() => { getPushState().then(setState).catch(() => setState('unsupported')); }, []);
-  useEffect(refresh, [refresh]);
+  useEffect(() => {
+    let alive = true;
+    refresh();
+    // Permiso ya concedido: re-registra/recrea la suscripción en silencio.
+    syncPush().then((st) => { if (alive) setState(st); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [refresh]);
 
   if (state === null || state === 'unsupported') return null;
 
