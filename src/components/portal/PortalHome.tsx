@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Layers, CheckCircle2, Clock, CalendarClock, ClipboardCheck, CalendarDays, BarChart3, ArrowRight,
+  CheckCircle2, ClipboardCheck, CalendarDays, BarChart3, ArrowRight, Inbox, ChevronRight,
 } from 'lucide-react';
 import type { PortalCampaign } from '@/lib/portalTypes';
 import type { PortalSection } from '@/components/portal/PortalShell';
-import { progressSummary } from '@/lib/portalView';
 import { BrandMarkView } from '@/components/portal/BrandMark';
 import { getMyCalendarPieces } from '@/lib/calendarService';
 import type { CalendarPiece } from '@/lib/calendarTypes';
-import { nextPublication, upcomingPublications } from '@/lib/portalHome';
-import { liveStats } from '@/lib/portalLive';
+import { upcomingPublications } from '@/lib/portalHome';
+import { NextPieceCard } from '@/components/portal/NextPieceCard';
+import { PieceThumb } from '@/components/portal/PieceThumb';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const mesLabel = (month: string | null): string => {
@@ -24,11 +24,13 @@ interface Props {
   campaignId: string | null;
   onNavigate: (s: PortalSection) => void;
   pendingCount: number;
+  /** Mensajes sin leer en la Bandeja (0 si no aplica). */
+  inboxCount?: number;
 }
 
 /** Home del portal: resumen de la campaña con estado, próximas publicaciones, rail
  * de piezas y atajos a las secciones. Spec §5.2. Acentos del tema del cliente. */
-export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, pendingCount }) => {
+export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, pendingCount, inboxCount = 0 }) => {
   const [cal, setCal] = useState<CalendarPiece[] | undefined>(undefined);
   const now = useMemo(() => new Date(), []);
 
@@ -39,12 +41,10 @@ export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, 
   }, [campaignId]);
 
   const live = !!campaign.live;
-  const prog = progressSummary(campaign.pieces);
   const mes = mesLabel(campaign.month);
-  const upcoming = useMemo(() => (cal ? upcomingPublications(cal, now, 3) : []), [cal, now]);
-  const next = useMemo(() => (cal ? nextPublication(cal, now) : null), [cal, now]);
-  // En vivo las tarjetas y el rail salen del calendario (no de campaign.pieces=[]).
-  const stats = useMemo(() => (cal ? liveStats(cal, now) : null), [cal, now]);
+  // La primera es la "próxima pieza" (tarjeta destacada); acá van las que le siguen.
+  const upcoming = useMemo(() => (cal ? upcomingPublications(cal, now, 4).slice(1) : []), [cal, now]);
+  const attention = !live && pendingCount > 0;
 
   return (
     <div className="home">
@@ -55,61 +55,37 @@ export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, 
         {campaign.concept && <p className="home-concept">{campaign.concept}</p>}
       </header>
 
-      <div className="home-stats">
-        {live ? (
-          <>
-            <div className="home-stat">
-              <div className="home-stat-ic"><Layers size={18} /></div>
-              <div className="home-stat-num">{stats ? stats.total : '·'}</div>
-              <div className="home-stat-lab">{stats && stats.total === 1 ? 'publicación' : 'publicaciones'}</div>
-            </div>
-            <div className="home-stat">
-              <div className="home-stat-ic ok"><CheckCircle2 size={18} /></div>
-              <div className="home-stat-num">{stats ? stats.published : '·'}</div>
-              <div className="home-stat-lab">publicadas</div>
-            </div>
-            <div className="home-stat">
-              <div className="home-stat-ic accent"><CalendarClock size={18} /></div>
-              <div className="home-stat-num home-stat-sm">{cal === undefined ? '·' : stats?.next ? dayLabel(stats.next) : '—'}</div>
-              <div className="home-stat-lab">{cal === undefined ? 'cargando…' : stats?.next ? 'próxima publicación' : 'todo publicado'}</div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="home-stat">
-              <div className="home-stat-ic"><Layers size={18} /></div>
-              <div className="home-stat-num">{prog.total}</div>
-              <div className="home-stat-lab">{prog.total === 1 ? 'pieza esta campaña' : 'piezas esta campaña'}</div>
-            </div>
-            <div className="home-stat">
-              <div className="home-stat-ic ok"><CheckCircle2 size={18} /></div>
-              <div className="home-stat-num">{prog.approved}</div>
-              <div className="home-stat-lab">aprobadas</div>
-            </div>
-            <div className="home-stat">
-              <div className="home-stat-ic warn"><Clock size={18} /></div>
-              <div className="home-stat-num">{prog.pending}</div>
-              <div className="home-stat-lab">{prog.pending === 1 ? 'espera tu mirada' : 'esperan tu mirada'}</div>
-            </div>
-            <div className="home-stat">
-              <div className="home-stat-ic accent"><CalendarClock size={18} /></div>
-              <div className="home-stat-num home-stat-sm">{cal === undefined ? '·' : next?.date ? dayLabel(next.date) : '—'}</div>
-              <div className="home-stat-lab">{cal === undefined ? 'cargando…' : next?.date ? 'próxima publicación' : 'en revisión'}</div>
-            </div>
-          </>
-        )}
-      </div>
+      <NextPieceCard pieces={cal} onCalendar={() => onNavigate('calendario')} onPieces={() => onNavigate('piezas')} />
+
+      {(attention || inboxCount > 0) && (
+        <div className="home-attn">
+          {attention && (
+            <button type="button" onClick={() => onNavigate('revision')}>
+              <span className="home-attn-ic warn"><ClipboardCheck size={18} /></span>
+              <span><b>{pendingCount === 1 ? '1 pieza espera tu mirada' : `${pendingCount} piezas esperan tu mirada`}</b><em>Aprobala o pedí cambios</em></span>
+              <ChevronRight size={18} />
+            </button>
+          )}
+          {inboxCount > 0 && (
+            <button type="button" onClick={() => onNavigate('bandeja')}>
+              <span className="home-attn-ic"><Inbox size={18} /></span>
+              <span><b>{inboxCount === 1 ? '1 mensaje nuevo' : `${inboxCount} mensajes nuevos`}</b><em>Respuesta de tu equipo en la Bandeja</em></span>
+              <ChevronRight size={18} />
+            </button>
+          )}
+        </div>
+      )}
 
       {upcoming.length > 0 && (
         <section className="home-sec">
           <div className="home-sec-head">
-            <h2>Próximas publicaciones</h2>
+            <h2>Después</h2>
             <button type="button" className="home-link" onClick={() => onNavigate('calendario')}>Ver calendario <ArrowRight size={14} /></button>
           </div>
           <div className="home-upcoming">
             {upcoming.map((p) => (
               <button type="button" key={p.id} className="home-up" aria-label={`Ver ${p.date ? dayLabel(p.date) : 'publicación'} en el calendario`} onClick={() => onNavigate('calendario')}>
-                {p.coverUrl && <img src={p.coverUrl} alt="" loading="lazy" />}
+                <PieceThumb piece={p} />
                 <span className="home-up-date">{p.date ? dayLabel(p.date) : ''}</span>
               </button>
             ))}
@@ -129,7 +105,7 @@ export const PortalHome: React.FC<Props> = ({ campaign, campaignId, onNavigate, 
             <div className="home-rail">
               {cal.map((p) => (
                 <button type="button" key={p.id} className="home-piece" aria-label="Ver en el calendario" onClick={() => onNavigate('calendario')}>
-                  {p.coverUrl ? <img src={p.coverUrl} alt="" loading="lazy" /> : <span className="home-piece-noc" />}
+                  <PieceThumb piece={p} />
                   {p.published && <span className="home-piece-ok"><CheckCircle2 size={14} /></span>}
                 </button>
               ))}

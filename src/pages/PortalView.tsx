@@ -177,7 +177,7 @@ const PortalView: React.FC = () => {
 
           {(section === 'campania' || section === 'revision' || section === 'piezas') && <PushOptIn />}
 
-          {section === 'campania' && <PortalHome campaign={campaign} campaignId={live ? null : campaign.id} onNavigate={setActive} pendingCount={pendingCount} />}
+          {section === 'campania' && <PortalHome campaign={campaign} campaignId={live ? null : campaign.id} onNavigate={setActive} pendingCount={pendingCount} inboxCount={inboxCount} />}
 
           {section === 'revision' && (
             <PortalReviewSection
