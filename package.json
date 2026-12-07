@@ -52,6 +52,7 @@
     "remotion": "^4.0.481",
     "tailwind-merge": "^3.4.0",
     "three": "^0.182.0",
+    "web-push": "^4.0.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -59,6 +60,7 @@
     "@remotion/renderer": "^4.0.481",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/node": "^22.14.0",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.0.0",
     "autoprefixer": "^10.4.23",
     "postcss": "^8.5.6",

@@ -10,6 +10,7 @@ import { PortalShell, type PortalSection } from '@/components/portal/PortalShell
 import { PortalReviewSection } from '@/components/portal/PortalReviewSection';
 import { CampaignCalendar } from '@/components/portal/CampaignCalendar';
 import { MisPiezas } from '@/components/portal/MisPiezas';
+import { PushOptIn } from '@/components/portal/PushOptIn';
 import { PortalInsights } from '@/components/portal/PortalInsights';
 import { PortalHome } from '@/components/portal/PortalHome';
 import { CampaignSelect } from '@/components/portal/CampaignSelect';
@@ -30,7 +31,10 @@ const PortalView: React.FC = () => {
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [idx, setIdx] = useState(0);
-  const [active, setActive] = useState<PortalSection>('revision');
+  const [active, setActive] = useState<PortalSection>(() => {
+    const s = params.get('section');
+    return s === 'piezas' || s === 'calendario' || s === 'campania' || s === 'insights' ? s : 'revision';
+  });
   const boot = usePortalBoot();
   // Mínimo de loader diseñado (~2s): la carga se siente intencional, no un flash.
   const [minShown, setMinShown] = useState(false);
@@ -188,7 +192,7 @@ const PortalView: React.FC = () => {
 
           {section === 'calendario' && <CampaignCalendar campaignId={live ? null : campaign.id} />}
 
-          {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} />}
+          {section === 'piezas' && <><PushOptIn /><MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} /></>}
 
           {section === 'bandeja' && !live && <PortalInbox campaignId={campaign.id} onRead={refreshInbox} />}
 

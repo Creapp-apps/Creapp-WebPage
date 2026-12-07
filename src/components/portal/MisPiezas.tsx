@@ -3,6 +3,8 @@ import { Check, Download, Facebook, Film, Images, Link2, Mail, MessageCircle, Se
 import { getMyShowroomPieces, fetchPieceBlob, downloadBlob, subscribeMyShowroom } from '@/lib/showroomService';
 import { planShare, nextFallback, type ShareMode, type ShareCaps } from '@/lib/sharePiece';
 import type { CalendarPiece } from '@/lib/calendarTypes';
+import type { PortalCampaign } from '@/lib/portalTypes';
+import { BrandMarkView } from '@/components/portal/BrandMark';
 
 const XGlyph = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M18.244 2H21.5l-7.5 8.57L22.8 22h-6.9l-5.4-7.06L4.3 22H1l8.02-9.17L1.2 2h7.07l4.88 6.45L18.244 2Zm-1.2 18h1.9L7.04 3.9H5.0L17.044 20Z" /></svg>
@@ -23,24 +25,71 @@ type Blobbed = { blob: Blob; filename: string };
 
 const Cover: React.FC<{ piece: CalendarPiece }> = ({ piece }) => {
   const [broken, setBroken] = useState(false);
+  const [vidBroken, setVidBroken] = useState(false);
+  // Sin portada (historias): el primer frame del MP4 hace de tapa.
+  const videoSrc = piece.type !== 'carousel' ? piece.mediaUrls[0] : undefined;
+  const ph = <div className="mp-ph">{piece.type === 'carousel' ? <Images size={26} /> : <Film size={26} />}</div>;
   return (
     <div className="mp-cover">
       {piece.coverUrl && !broken
         ? <img src={piece.coverUrl} alt="" loading="lazy" onError={() => setBroken(true)} />
-        : <div className="mp-ph">{piece.type === 'carousel' ? <Images size={26} /> : <Film size={26} />}</div>}
+        : videoSrc && !vidBroken
+          ? <>
+              {ph}
+              <video className="mp-vidthumb" src={`${videoSrc}#t=0.1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden onError={() => setVidBroken(true)} />
+            </>
+          : ph}
     </div>
   );
 };
 
-const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece, onClose }) => {
+const WAIT_MSGS: Record<'share' | 'download', string[]> = {
+  share: ['Preparando tu pieza…', 'Dándole los últimos retoques…', 'Empaquetando el video en alta calidad…', 'Enviándosela a tus conocidos…', 'Ya casi está…'],
+  download: ['Preparando tu descarga…', 'Empaquetando el video en alta calidad…', 'Guardándola para vos…', 'Ya casi está…'],
+};
+
+/** Modal-toast central con la marca de la campaña mientras baja el archivo. */
+const WaitToast: React.FC<{
+  mode: 'share' | 'download'; ready: boolean; brand?: PortalCampaign['client'];
+  onGo: () => void; onLink?: () => void; onClose: () => void;
+}> = ({ mode, ready, brand, onGo, onLink, onClose }) => {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setI((n) => (n + 1) % WAIT_MSGS[mode].length), 1800);
+    return () => window.clearInterval(t);
+  }, [mode]);
+  return (
+    <div className="mp-wait" role="status" aria-live="polite" onClick={(e) => e.stopPropagation()}>
+      <div className="mp-wait-card">
+        <button type="button" className="mp-wait-x" aria-label="Cancelar" onClick={onClose}><X size={16} /></button>
+        <div className={`mp-wait-orb${ready ? ' ready' : ''}`}>
+          <i className="r1" /><i className="r2" />
+          <div className="mp-wait-logo">
+            {ready ? <Check size={30} /> : brand ? <BrandMarkView client={brand} /> : <Share2 size={26} />}
+          </div>
+        </div>
+        <div key={ready ? 'ok' : i} className="mp-wait-msg">{ready ? '¡Tu pieza está lista!' : WAIT_MSGS[mode][i]}</div>
+        {ready
+          ? <button type="button" className="mp-btn primary mp-wait-go" onClick={onGo}><Share2 size={16} /> Enviar ahora</button>
+          : <div className="mp-wait-bar"><i /></div>}
+        {!ready && onLink && <button type="button" className="mp-wait-link" onClick={onLink}>Compartir solo el link</button>}
+      </div>
+    </div>
+  );
+};
+
+const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client']; onClose: () => void }> = ({ piece, brand, onClose }) => {
   const isCarousel = piece.type === 'carousel';
   const [idx, setIdx] = useState(0);
   const [pre, setPre] = useState<Blobbed | null>(null);
-  const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [preFailed, setPreFailed] = useState(false);
+  const [wait, setWait] = useState<null | 'share' | 'download'>(null);
+  const preP = useRef<Promise<Blobbed | null> | null>(null);
+  const cancelled = useRef(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -53,36 +102,53 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
     if (isCarousel || !canShareFile) return;
     let alive = true;
     setPre(null);
-    setBusy(true);
-    fetchPieceBlob(piece.id, 0)
-      .then((r) => { if (alive) setPre(r); })
-      .catch(() => { /* sin archivo: el share cae a link/menú */ })
-      .finally(() => { if (alive) setBusy(false); });
-    return () => { alive = false; };
+    setPreFailed(false);
+    // En segundo plano: Compartir siempre está activo; si el archivo aún no llegó, se muestra el aviso de espera.
+    preP.current = fetchPieceBlob(piece.id, 0)
+      .then((r) => { if (alive) setPre(r); return r; })
+      .catch(() => { if (alive) setPreFailed(true); return null; });
+    return () => { alive = false; preP.current = null; };
   }, [piece.id, isCarousel]);
 
   const download = async () => {
     setDownloading(true);
     setMsg(null);
+    const showWait = !isCarousel && !pre;
+    cancelled.current = false;
+    if (showWait) setWait('download');
     try {
-      const { blob, filename } = await fetchPieceBlob(piece.id, isCarousel ? idx : 0);
-      downloadBlob(blob, filename);
+      let got: Blobbed | null;
+      if (isCarousel) got = await fetchPieceBlob(piece.id, idx);
+      else got = pre ?? (preP.current ? await preP.current : await fetchPieceBlob(piece.id, 0));
+      if (!got) throw new Error('sin archivo');
+      if (!cancelled.current) downloadBlob(got.blob, got.filename);
     } catch {
-      setMsg('No pudimos descargar la pieza.');
+      if (!cancelled.current) setMsg('No pudimos descargar la pieza.');
     } finally {
       setDownloading(false);
+      setWait((w) => (w === 'download' ? null : w));
     }
   };
 
   const link = piece.permalink;
 
-  const share = async () => {
+  // Tap en Compartir con el archivo todavía bajando: aviso animado; al llegar, "Enviar ahora" (gesto nuevo, iOS lo exige).
+  const share = () => {
+    if (!isCarousel && canShareFile && !pre && !preFailed) { setMsg(null); setWait('share'); return; }
+    void runShare(pre);
+  };
+  useEffect(() => {
+    if (wait === 'share' && preFailed) { setWait(null); void runShare(null); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wait, preFailed]);
+
+  const runShare = async (preArg: Blobbed | null) => {
     setMsg(null);
     const caps: ShareCaps = {
       canShareFiles: (f: File) => !!(navigator.canShare && navigator.canShare({ files: [f] })),
       canShareUrl: typeof navigator.share === 'function',
     };
-    const file = pre ? new File([pre.blob], pre.filename, { type: pre.blob.type || 'video/mp4' }) : null;
+    const file = preArg ? new File([preArg.blob], preArg.filename, { type: preArg.blob.type || 'video/mp4' }) : null;
     let mode: ShareMode | null = isCarousel ? 'link' : planShare({ file, permalink: piece.permalink, caps });
     while (mode) {
       if (mode === 'link' && !link) mode = 'menu';
@@ -126,6 +192,16 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
   return (
     <div className="mp-modal" role="dialog" aria-modal="true" aria-label="Pieza" onClick={onClose}>
       <div className="mp-sheet" onClick={(e) => e.stopPropagation()}>
+        {wait && (
+          <WaitToast
+            mode={wait}
+            ready={wait === 'share' && !!pre}
+            brand={brand}
+            onClose={() => { cancelled.current = true; setWait(null); }}
+            onGo={() => { setWait(null); void runShare(pre); }}
+            onLink={wait === 'share' ? () => { setWait(null); void runShare(null); } : undefined}
+          />
+        )}
         <button type="button" className="mp-close" aria-label="Cerrar" onClick={onClose}><X size={18} /></button>
         {isCarousel ? (
           <>
@@ -161,8 +237,8 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
               ))}
             </div>
           )}
-          <button type="button" className="mp-btn primary" onClick={share} disabled={busy}>
-            {busy ? <span className="mp-spin" /> : <Share2 size={16} />} Compartir
+          <button type="button" className="mp-btn primary" onClick={share}>
+            <Share2 size={16} /> Compartir
           </button>
           <button type="button" className="mp-btn" onClick={download} disabled={downloading}>
             {downloading ? <span className="mp-spin" /> : <Download size={16} />} Descargar
@@ -174,7 +250,7 @@ const Detail: React.FC<{ piece: CalendarPiece; onClose: () => void }> = ({ piece
 };
 
 /** Showroom del cliente: piezas ya publicadas, con compartir y descargar. */
-export const MisPiezas: React.FC<{ campaignId: string | null }> = ({ campaignId }) => {
+export const MisPiezas: React.FC<{ campaignId: string | null; brand?: PortalCampaign['client']; openPieceId?: string | null }> = ({ campaignId, brand, openPieceId }) => {
   const [pieces, setPieces] = useState<CalendarPiece[] | undefined>(undefined);
   const [error, setError] = useState(false);
   const [sel, setSel] = useState<CalendarPiece | null>(null);
@@ -198,6 +274,14 @@ export const MisPiezas: React.FC<{ campaignId: string | null }> = ({ campaignId 
 
   const close = useCallback(() => setSel(null), []);
 
+  // Deep link desde el aviso push: abre la pieza publicada.
+  const deepOpened = useRef(false);
+  useEffect(() => {
+    if (!openPieceId || deepOpened.current || !pieces) return;
+    const hit = pieces.find((p) => p.id === openPieceId);
+    if (hit) { deepOpened.current = true; setSel(hit); }
+  }, [openPieceId, pieces]);
+
   if (pieces === undefined) return <div className="cal-state">Cargando tus piezas…</div>;
   if (error) {
     return (
@@ -220,7 +304,7 @@ export const MisPiezas: React.FC<{ campaignId: string | null }> = ({ campaignId 
           </button>
         ))}
       </div>
-      {sel && <Detail key={sel.id} piece={sel} onClose={close} />}
+      {sel && <Detail key={sel.id} piece={sel} brand={brand} onClose={close} />}
     </>
   );
 };

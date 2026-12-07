@@ -13,6 +13,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { buildRunStart, buildRunEnd } from '../../src/lib/cronHeartbeat.js';
 import { runPublishQueue } from '../../src/lib/runPublishQueue.js';
+import { runPortalPush } from '../../src/lib/portalPush.js';
+import webpush from 'web-push';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
@@ -82,6 +84,17 @@ export default async function handler(req, res) {
 
     finished = true;
     await finishRun(buildRunEnd(results));
+
+    // Aviso push al cliente apenas se publica (best-effort: nunca rompe el cron;
+    // si falla, el cron portal-push lo reintenta desde la cola).
+    if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && results.some((r) => r?.status === 'published' || r?.published)) {
+      try {
+        webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:hola@creapp.com.ar', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+        await runPortalPush(supabase, webpush);
+      } catch (err) {
+        console.warn('[publish-queue] portal push falló (se reintenta en portal-push):', err?.message);
+      }
+    }
     return res.status(200).json({ processed: results.length, results });
   } finally {
     if (!finished) {

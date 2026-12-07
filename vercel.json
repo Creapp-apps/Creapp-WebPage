@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/support-finalize",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/portal-push",
+      "schedule": "2-59/5 * * * *"
     }
   ],
   "rewrites": [

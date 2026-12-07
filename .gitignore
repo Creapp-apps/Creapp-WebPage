@@ -31,3 +31,5 @@ public/temp/
 .superpowers/
 
 .worktrees/
+.vercel
+.env*
