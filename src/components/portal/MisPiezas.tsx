@@ -24,6 +24,10 @@ const canShareFile = typeof navigator !== 'undefined' && !!navigator.canShare &&
 type Blobbed = { blob: Blob; filename: string; variant?: 'original' | 'share' };
 
 // El proxy puede devolver application/octet-stream y canShare({files}) lo rechaza: forzar video/mp4.
+// Chrome Android rechaza navigator.share({files}) por encima de ~50 MB (NotAllowedError: Permission denied).
+const SHARE_MAX_BYTES = 48 * 1024 * 1024;
+const TOO_BIG_MSG = 'Este video es muy pesado para compartirlo directo desde el navegador. Descargalo y subilo desde tu galería.';
+
 const toFile = (b: Blobbed): File => {
   const t = b.blob.type || '';
   return new File([b.blob], b.filename, { type: /^(video|image)\//.test(t) ? t : 'video/mp4' });
@@ -193,6 +197,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
     if (!isCarousel && canShareFile && !forceLink) {
       if (!preArg) { void prepareFile(); return; }
       const f = toFile(preArg);
+      if (f.size > SHARE_MAX_BYTES) { setMsg(TOO_BIG_MSG); setMenu(true); return; }
       if (!(navigator.canShare && navigator.canShare({ files: [f] }))) {
         setMsg(`Este dispositivo no permite compartir el video (${f.type}, ${(f.size / 1048576).toFixed(1)} MB). Descargalo para compartirlo.`);
         setMenu(true);
@@ -204,7 +209,7 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
         await navigator.share({ files: [f], title: 'Mi pieza', text: piece.caption ?? '' });
       } catch (e) {
         if ((e as DOMException)?.name === 'AbortError') return;
-        setMsg(`No se pudo compartir el video (${describe(e)}). Descargalo para compartirlo.`);
+        setMsg((e as DOMException)?.name === 'NotAllowedError' ? TOO_BIG_MSG : `No se pudo compartir el video (${describe(e)}). Descargalo para compartirlo.`);
         setMenu(true);
       } finally {
         setWait((w) => (w === 'open' ? null : w));
