@@ -14,7 +14,9 @@ import { createClient } from '@supabase/supabase-js';
 import { buildRunStart, buildRunEnd } from '../../src/lib/cronHeartbeat.js';
 import { runPublishQueue } from '../../src/lib/runPublishQueue.js';
 import { runPortalPush } from '../../src/lib/portalPush.js';
-import webpush from 'web-push';
+import * as webpushNs from 'web-push';
+// web-push es CJS: en el ESM de Vercel no expone export default (rompía el cron al importar).
+const webpush: any = (webpushNs as any).default ?? webpushNs;
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
