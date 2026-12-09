@@ -17,6 +17,7 @@ import { createRealProbes } from './src/probes.mjs';
 import { gitPush, gitPull, observeMotorUpload } from './src/heavyOps.mjs';
 import { startPreflightWatch, preflightDeepLink } from './src/preflightWatch.mjs';
 import { startPreviewWatch, previewDeepLink } from './src/previewWatch.mjs';
+import { startWorkOrderWatch, workOrderDeepLink, makeApprovalToken, initApprovalToken } from './src/workOrderWatch.mjs';
 import { startJobsActiveWatch, applyMotorStatus, IDLE } from './src/jobsActiveWatch.mjs';
 import { createPtyTerminal } from './src/ptyTerminal.mjs';
 import { buildClaudeLaunch } from './src/claudeLaunch.mjs';
@@ -73,10 +74,13 @@ function notifyBackgroundOnce() {
 // escribe su parte y el badge es la suma, para que no se pisen entre sí).
 let _preflightBadge = 0;
 let _previewBadge = 0;
+let _woBadge = 0;
+// Token de aprobación del workflow de Trabajos: solo en memoria del main (nunca env ni disco).
+let _woApprovalToken = '';
 let _webBadge = 0;
 function setDockBadge() {
   try {
-    const total = _preflightBadge + _previewBadge + _webBadge;
+    const total = _preflightBadge + _previewBadge + _woBadge + _webBadge;
     app.dock?.setBadge(total ? String(total) : '');
   } catch { /* macOS only */ }
 }
@@ -286,6 +290,8 @@ ipcMain.on('desktop:dismiss', (_e, id) => { pendingRetries.delete(id); });
 // Puente campanita → notificación del SO. La web reenvía cada app_notifications
 // nueva (con la ventana oculta la suite sigue viva y recibe el realtime).
 ipcMain.on('desktop:notify', (_e, payload) => showWebNotification(payload));
+// El shell (renderer) pide el token para reenviárselo al Studio embebido, que lo usa al aprobar.
+ipcMain.handle('desktop:wo-token', () => _woApprovalToken);
 ipcMain.on('desktop:badge', (_e, n) => { _webBadge = Number(n) || 0; setDockBadge(); });
 
 // Modal de confirmación de salida: "Sí, cerrar" confirma y dispara el cierre real (que ahora
@@ -438,6 +444,36 @@ async function launchMotor() {
         } catch { /* notificación best-effort */ }
       },
       setBadge: (n) => { _previewBadge = n || 0; setDockBadge(); },
+    });
+    // Workflow de Trabajos (fase 3): fija el token de aprobación en el motor (en memoria, por HTTP)
+    // y avisa cuando el agente deja una decisión pendiente.
+    try {
+      const tok = makeApprovalToken();
+      if (await initApprovalToken(motor.port, tok)) _woApprovalToken = tok;
+      else console.error('[creapp] no se pudo fijar el token de aprobación (¿ya fijado?): las decisiones quedan sin proteger');
+    } catch { /* best-effort */ }
+    startWorkOrderWatch({
+      motorPort: motor.port,
+      intervalMs: 8000,
+      notify: (r) => {
+        try {
+          const n = new Notification({
+            title: 'Esperando tu decisión',
+            body: `Trabajo ${r.wo_id} · etapa ${r.stage}`,
+          });
+          n.on('click', () => {
+            try {
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.show();
+                mainWindow.focus();
+                if (uiServer) mainWindow.loadURL(workOrderDeepLink(uiServer.url));
+              }
+            } catch { /* click best-effort */ }
+          });
+          n.show();
+        } catch { /* notificación best-effort */ }
+      },
+      setBadge: (n) => { _woBadge = n || 0; setDockBadge(); },
     });
     // Estado en vivo del motor: qué pieza procesa (overlay chip + título + Tray).
     // NO toca el dock badge (lo usa el preflight watcher de arriba).

@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('creappDesktop', {
   openMotorTerminal: (command) => ipcRenderer.invoke('desktop:open-motor-terminal', command),
   // Puente campanita → notificación nativa del SO + badge del dock.
   notify: (payload) => ipcRenderer.send('desktop:notify', payload),
+  // Token de aprobación del workflow de Trabajos (en memoria del main).
+  woToken: () => ipcRenderer.invoke('desktop:wo-token'),
   setBadge: (n) => ipcRenderer.send('desktop:badge', n),
   // Confirmación de salida: el main pide el modal (onConfirmQuit) y el renderer responde.
   onConfirmQuit: subscribe('desktop:confirm-quit'),

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { sendDecision, sendWorkStart } from '@/lib/workStart';
 import { Settings, X } from 'lucide-react';
 import { PresenceSemaphore } from './PresenceSemaphore';
 import { ConnectMotorPrompt } from './ConnectMotorPrompt';
@@ -151,6 +152,39 @@ function StudioEmbed({ connected, fill = false, preflight }: { connected: boolea
     };
     window.addEventListener('creapp:open-preflight', onOpen as EventListener);
     return () => window.removeEventListener('creapp:open-preflight', onOpen as EventListener);
+  }, []);
+
+  // "+ Nuevo Trabajo" del Studio: el iframe avisa con el id del work order y este shell
+  // abre la terminal y escribe la línea de arranque. Solo se acepta el mensaje del propio
+  // iframe del Studio (source + origin) y del texto solo se usa el id validado.
+  useEffect(() => {
+    const onMessage = async (e: MessageEvent) => {
+      const win = iframeRef.current?.contentWindow;
+      if (!win || e.source !== win) return;
+      let studioOrigin = '';
+      try { studioOrigin = new URL(STUDIO_URL).origin; } catch { return; }
+      if (e.origin !== studioOrigin) return;
+      const d = e.data as { type?: string; woId?: unknown; stage?: unknown; status?: unknown; comment?: unknown; answers?: unknown } | null;
+      if (!d) return;
+      if (d.type === 'creapp:wo-token-request') {
+        // El Studio pide el token de aprobación (solo la suite lo tiene; el CLI no).
+        const w = window as unknown as { creappDesktop?: { woToken?: () => Promise<string> } };
+        const token = (await w.creappDesktop?.woToken?.()) ?? '';
+        win.postMessage({ type: 'creapp:wo-token', token }, studioOrigin);
+        return;
+      }
+      if (d.type === 'creapp:wo-decided') {
+        // Decisión humana registrada: se la avisamos al CLI por la terminal.
+        await sendDecision(String(d.woId ?? ''), String(d.stage ?? ''), String(d.status ?? ''), d.comment, {}, d.answers);
+        return;
+      }
+      if (d.type !== 'creapp:work-start') return;
+      const woId = String(d.woId ?? '');
+      const res = await sendWorkStart(woId);
+      win.postMessage({ type: 'creapp:work-start-result', woId, ok: res.ok, reason: res.reason }, studioOrigin);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
   }, []);
 
   if (!connected) {
