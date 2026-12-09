@@ -59,10 +59,13 @@ export const NotificationBell: React.FC = () => {
     markAsRead(item.id);
     if (item.url) {
       setIsOpen(false);
+      // Comentario por pieza: apuntar a la pieza exacta (también para notificaciones viejas sin ?job=).
+      const jobId = item.data?.type === 'piece_comment' ? (item.data?.job_id as string | undefined) : undefined;
+      const target = jobId && !item.url.includes('job=') ? `${item.url}${item.url.includes('?') ? '&' : '?'}job=${encodeURIComponent(jobId)}` : item.url;
       if (item.url.startsWith('http')) {
         window.open(item.url, '_blank', 'noopener,noreferrer');
       } else {
-        navigate(item.url);
+        navigate(target);
         // Si es un deep-link de preflight, avisar al Studio embebido para que reabra
         // el modal aunque navigate() sea no-op (misma URL ya activa → no recarga el iframe).
         const pf = preflightIdFromUrl(item.url);

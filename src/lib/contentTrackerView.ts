@@ -61,9 +61,22 @@ export function campaignProgress(campaign: TrackerCampaign): { approved: number;
   return { approved: sent.filter((p) => p.status === 'approved').length, total: sent.length };
 }
 
-/** El cliente pidió cambios y no hubo re-envío posterior (el mapper ya resetea a 'sent' al re-enviar). */
+/**
+ * Requiere atención del equipo: el cliente pidió cambios (sin re-envío posterior; el mapper
+ * resetea a 'sent' al re-enviar) o dejó un mensaje en el hilo que nadie del equipo respondió.
+ */
 export function needsAttention(piece: TrackerPiece): boolean {
-  return piece.clientVisible === true && piece.status === 'changes_requested';
+  return piece.clientVisible === true && (piece.status === 'changes_requested' || piece.awaitingReply === true);
+}
+
+/** Piezas que requieren atención, de todas las campañas, más antiguas primero (llevan más tiempo esperando). */
+export function attentionPieces(clients: TrackerClient[]): { clientName: string; campaignTitle: string | null; piece: TrackerPiece }[] {
+  const out: { clientName: string; campaignTitle: string | null; piece: TrackerPiece }[] = [];
+  for (const c of clients) for (const k of c.campaigns) for (const piece of k.pieces) {
+    if (!k.live && needsAttention(piece)) out.push({ clientName: c.name, campaignTitle: k.title, piece });
+  }
+  const at = (p: TrackerPiece) => new Date(p.pendingClientMessageAt ?? p.lastDecisionAt ?? 0).getTime();
+  return out.sort((a, b) => at(a.piece) - at(b.piece));
 }
 
 /** 'YYYY-MM' o 'YYYY-MM-DD' => 'Noviembre 2026' (es-AR). Para el título de campañas en vivo. */

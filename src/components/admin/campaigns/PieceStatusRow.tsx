@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
-import { CheckCircle2, MessageSquareWarning, Clock, ImageOff, Film, Send, Undo2, ExternalLink, MessageSquare } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, MessageSquareWarning, Clock, ImageOff, Film, Send, Undo2, ExternalLink, MessageSquare, AlertTriangle } from 'lucide-react';
 import { sendPiece, unpublishPiece } from '@/lib/contentTrackerService';
 import { motorStudio } from '@/lib/motorStudio';
 import type { PublishStatus, TrackerPiece } from '@/lib/contentTrackerTypes';
 import { PieceThread } from './PieceThread';
-import { STATUS_LABEL, relativeTime, pieceTitle } from '@/lib/contentTrackerView';
+import { STATUS_LABEL, relativeTime, pieceTitle, needsAttention } from '@/lib/contentTrackerView';
 import type { LaunchPiece } from '@/lib/launchesTypes';
 import { LaunchPreviewModal } from '@/components/admin/launches/LaunchPreviewModal';
 import { Countdown } from './Countdown';
+import { PieceReviewModal } from './PieceReviewModal';
 
 const isVideoUrl = (u: string): boolean => /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
 
@@ -36,11 +37,20 @@ const PUBLISH_CLS: Record<PublishStatus, string> = {
   error: 'bg-rose-500/10 text-rose-400 border-rose-500/25',
 };
 
-export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => void; brandName?: string }> = ({ piece, onChanged, brandName }) => {
+export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => void; brandName?: string; focused?: boolean }> = ({ piece, onChanged, brandName, focused }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [threadOpen, setThreadOpen] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [review, setReview] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  // Deep-link desde la notificación: abre el modal de revisión y centra la pieza.
+  useEffect(() => {
+    if (!focused) return;
+    setReview(true);
+    const t = setTimeout(() => rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    return () => clearTimeout(t);
+  }, [focused]);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -123,7 +133,12 @@ export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => vo
   }
 
   return (
-    <div className="flex gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
+    <>
+    <div
+      ref={rootRef}
+      onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, input, select, textarea, [data-no-review]')) return; setReview(true); }}
+      title="Revisar pieza"
+      className={`flex gap-3 p-3 rounded-xl bg-white/[0.02] border cursor-pointer hover:bg-white/[0.045] transition-colors ${focused ? 'border-purple-400/60 ring-1 ring-purple-400/40' : 'border-white/5 hover:border-indigo-500/25'}`}>
       <div className="w-12 h-12 rounded-lg overflow-hidden bg-zinc-900 border border-white/5 shrink-0 flex items-center justify-center text-zinc-600">
         {piece.coverUrl ? (
           <img src={piece.coverUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
@@ -134,9 +149,16 @@ export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => vo
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between gap-2">
           <span className="text-sm text-white font-medium truncate">{pieceTitle(piece)}</span>
-          <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cls}`}>
-            <Icon size={11} />
-            {STATUS_LABEL[piece.status]}
+          <span className="shrink-0 flex items-center gap-1.5">
+            {needsAttention(piece) && (
+              <span className="attention-blink inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide border bg-rose-500/15 text-rose-300 border-rose-400/50">
+                <AlertTriangle size={11} /> Requiere atención
+              </span>
+            )}
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cls}`}>
+              <Icon size={11} />
+              {STATUS_LABEL[piece.status]}
+            </span>
           </span>
         </div>
         {decided && piece.lastComment && (
@@ -182,12 +204,14 @@ export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => vo
           </button>
         </div>
         {threadOpen && (
-          <div className="pt-2">
+          <div className="pt-2" data-no-review>
             <PieceThread jobId={piece.id} mode="team" variant="admin" />
           </div>
         )}
         {err && <p className="text-[11px] text-rose-400">{err}</p>}
       </div>
     </div>
+    {review && <PieceReviewModal piece={piece} brandName={brandName} onClose={() => setReview(false)} onSaved={onChanged} />}
+    </>
   );
 };

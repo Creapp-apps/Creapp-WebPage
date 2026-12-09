@@ -293,3 +293,12 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .health-breathe-amber, .health-breathe-red { animation: none; }
 }
+
+
+/* Aviso "requiere atención": parpadeo suave y pausado (2.2 s), sin efecto estroboscópico. */
+@keyframes attentionBlink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.0), 0 0 10px rgba(251, 113, 133, 0.35); }
+  50% { opacity: 0.55; box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.12), 0 0 20px rgba(251, 113, 133, 0.6); }
+}
+.attention-blink { animation: attentionBlink 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .attention-blink { animation: none; } }

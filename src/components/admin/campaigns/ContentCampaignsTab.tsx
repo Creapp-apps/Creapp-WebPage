@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Megaphone, Loader2, Search, ArrowLeft, CalendarDays, ListChecks, ChevronRight, ExternalLink, Eye } from 'lucide-react';
 import { getTrackerOverview, subscribeTracker } from '@/lib/contentTrackerService';
 import type { TrackerCampaign, TrackerClient, TrackerOverview } from '@/lib/contentTrackerTypes';
@@ -36,6 +37,9 @@ export const ContentCampaignsTab: React.FC = () => {
   const [clientFilter, setClientFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const focusJob = searchParams.get('job'); // deep-link desde la campanita: ?tab=content_campaigns&job=<job_id>
+  const handledJobRef = useRef<string | null>(null);
   const [view, setView] = useState<DetailView>('calendar');
   const [calPieces, setCalPieces] = useState<CalendarPiece[]>([]);
   useEffect(() => { setCalPieces([]); }, [openId]);
@@ -77,6 +81,21 @@ export const ContentCampaignsTab: React.FC = () => {
       if (cl) setClientFilter(cl.id);
     }
   }, [loading, overview]);
+
+  // Deep-link a una pieza concreta: abre su campaña en "Piezas y revisión" (CampaignGroup/PieceStatusRow abren el hilo).
+  useEffect(() => {
+    if (loading || !overview || !focusJob || handledJobRef.current === focusJob) return;
+    for (const c of overview.clients) {
+      const camp = c.campaigns.find((k) => k.pieces.some((p) => p.id === focusJob));
+      if (camp) {
+        handledJobRef.current = focusJob;
+        setClientFilter(c.id);
+        setOpenId(camp.id);
+        setView('pieces');
+        return;
+      }
+    }
+  }, [loading, overview, focusJob]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -171,7 +190,7 @@ export const ContentCampaignsTab: React.FC = () => {
 
         {view === 'calendar'
           ? <AdminCampaignCalendar clientSlug={client.slug} campaignId={campaign.id} live={campaign.live === true} onLoaded={setCalPieces} />
-          : <CampaignGroup campaign={campaign} brandName={client.name} onChanged={load} />}
+          : <CampaignGroup campaign={campaign} brandName={client.name} onChanged={load} focusJobId={focusJob} />}
       </div>
     );
   }

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Activity, AlertTriangle, CalendarClock, ChevronDown } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Activity, AlertTriangle, CalendarClock, ChevronDown, MessageSquareWarning } from 'lucide-react';
 import type { AdminTab } from '../AdminLayout';
+import { pieceTitle, relativeTime } from '@/lib/contentTrackerView';
 import { formatCountdown } from '@/lib/dashboardHoy';
 import { setDashboardFocus } from '@/lib/dashboardFocus';
 import type { ClientHealth } from '@/lib/dashboardHoy';
@@ -19,7 +21,8 @@ const CRON_UI = {
 } as const;
 
 export const AgencyTodayPanel: React.FC<{ onNavigateTab: (tab: AdminTab) => void }> = ({ onNavigateTab }) => {
-  const { loading, clients, batch, cron, warnings, now } = useDashboardHoy();
+  const { loading, clients, batch, cron, warnings, attention, now } = useDashboardHoy();
+  const navigate = useNavigate();
   const [showIdle, setShowIdle] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [preview, setPreview] = useState<LaunchPiece | null>(null);
@@ -65,6 +68,35 @@ export const AgencyTodayPanel: React.FC<{ onNavigateTab: (tab: AdminTab) => void
       {warnings.map((w) => (
         <div key={w} className="text-xs text-amber-300 border border-amber-500/20 bg-amber-500/5 rounded-xl px-3 py-2">{w}</div>
       ))}
+
+      {attention.length > 0 && (
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4 space-y-2.5">
+          <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wide text-rose-300">
+            <span className="attention-blink inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-500/20 border border-rose-400/50"><MessageSquareWarning size={13} /></span>
+            Requieren atención · {attention.length} {attention.length === 1 ? 'pieza' : 'piezas'}
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            {attention.slice(0, 6).map(({ clientName, piece }) => {
+              const msg = piece.pendingClientMessage ?? piece.lastComment;
+              const when = relativeTime(piece.pendingClientMessageAt ?? piece.lastDecisionAt);
+              return (
+                <button
+                  key={piece.id}
+                  type="button"
+                  onClick={() => navigate(`/admin?tab=content_campaigns&job=${encodeURIComponent(piece.id)}`)}
+                  title="Abrir la pieza para revisar y responder"
+                  className="attention-blink text-left rounded-xl border border-rose-400/40 bg-[#0e0e12] hover:bg-white/[0.04] p-3 space-y-0.5 transition-colors"
+                >
+                  <div className="text-sm font-semibold text-white truncate">{pieceTitle(piece)}</div>
+                  <div className="text-[11px] text-zinc-400 truncate">{clientName}{when ? ` · ${when}` : ''}</div>
+                  {msg && <div className="text-xs text-zinc-300 italic line-clamp-2">“{msg}”</div>}
+                </button>
+              );
+            })}
+          </div>
+          {attention.length > 6 && <div className="text-xs text-zinc-400">y {attention.length - 6} más en Campañas de Contenido…</div>}
+        </div>
+      )}
 
       <button
         type="button"

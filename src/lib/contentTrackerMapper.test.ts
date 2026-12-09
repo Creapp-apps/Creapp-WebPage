@@ -204,3 +204,19 @@ test('modo en vivo: la pieza lleva mediaUrls, caption, permalink, publishAt y pl
   assert.equal(p.platform, 'instagram_story');
   assert.equal(p.type, 'story');
 });
+
+test('awaitingReply: último mensaje del cliente sin respuesta del equipo', () => {
+  const msgs = [
+    { job_id: 'j1', author_role: 'client', body: 'Revisate la descripción', created_at: '2026-11-04T10:00:00Z' },
+    { job_id: 'j2', author_role: 'client', body: 'hola', created_at: '2026-11-04T10:00:00Z' },
+    { job_id: 'j2', author_role: 'team', body: 'listo', created_at: '2026-11-04T11:00:00Z' },
+  ];
+  const r = mapTracker(clients, campaigns, jobs, assets, approvals, profiles, [], msgs);
+  const pieces = r.clients[0].campaigns.flatMap((k) => k.pieces);
+  const j1 = pieces.find((p) => p.id === 'j1')!;
+  const j2 = pieces.find((p) => p.id === 'j2')!;
+  assert.equal(j1.awaitingReply, true);
+  assert.equal(j1.pendingClientMessage, 'Revisate la descripción');
+  assert.equal(j2.awaitingReply, false);
+  assert.equal(pieces.find((p) => p.id === 'j3')!.awaitingReply, false);
+});

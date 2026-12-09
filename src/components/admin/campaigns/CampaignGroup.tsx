@@ -8,11 +8,11 @@ import { getInboxUnread, subscribeInbox } from '@/lib/inboxService';
 import { InboxThread } from '@/components/inbox/InboxThread';
 import { PieceStatusRow } from './PieceStatusRow';
 
-export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: string; onChanged: () => void }> = ({ campaign, brandName, onChanged }) => {
+export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: string; onChanged: () => void; focusJobId?: string | null }> = ({ campaign, brandName, onChanged, focusJobId }) => {
   const isActive = campaign.status === 'active';
   const live = campaign.live === true; // publicó directo: grupo sintetizado desde scheduled_posts, sin review
   const livePub = livePublishedCount(campaign);
-  const [open, setOpen] = useState(false); // colapsado por default: la lista de piezas es larga
+  const [open, setOpen] = useState(!!focusJobId && campaign.pieces.some((p) => p.id === focusJobId)); // colapsado por default salvo deep-link a una pieza
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [notifyMsg, setNotifyMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -172,7 +172,7 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
           {campaign.pieces.length === 0 ? (
             <p className="text-xs text-zinc-500 py-2">Esta campaña todavía no tiene piezas</p>
           ) : (
-            sortPieces(campaign.pieces).map((p) => <PieceStatusRow key={p.id} piece={p} onChanged={onChanged} brandName={brandName} />)
+            sortPieces(campaign.pieces).map((p) => <PieceStatusRow key={p.id} piece={p} onChanged={onChanged} brandName={brandName} focused={!!focusJobId && p.id === focusJobId} />)
           )}
         </div>
       )}

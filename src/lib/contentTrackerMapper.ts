@@ -14,6 +14,8 @@ export interface TScheduledPostRow {
   media_r2_urls?: string[] | null; permalink?: string | null;
 }
 
+export interface TMessageRow { job_id: string; author_role: string; body: string; created_at: string }
+
 const COVER_KINDS = new Set(['cover_9_16', 'slide']);
 
 const PUBLISH_STATUSES = new Set<PublishStatus>(['queued', 'containerizing', 'ready', 'publishing', 'published', 'error']);
@@ -25,6 +27,7 @@ export function mapTracker(
   clients: TClientRow[], campaigns: TCampaignRow[], jobs: TJobRow[],
   assets: TAssetRow[], approvals: TApprovalRow[], profiles: TProfileRow[],
   scheduledPosts: TScheduledPostRow[] = [],
+  messages: TMessageRow[] = [],
 ): TrackerOverview {
   const profileById = new Map(profiles.map(p => [p.id, p]));
 
@@ -50,6 +53,13 @@ export function mapTracker(
     if (!cur || new Date(a.created_at).getTime() > new Date(cur.created_at).getTime()) latest.set(a.job_id, a);
   }
 
+  // Último mensaje del hilo por pieza: si es del cliente, el equipo no respondió todavía.
+  const lastMsg = new Map<string, TMessageRow>();
+  for (const m of messages) {
+    const cur = lastMsg.get(m.job_id);
+    if (!cur || new Date(m.created_at).getTime() > new Date(cur.created_at).getTime()) lastMsg.set(m.job_id, m);
+  }
+
   const cover = new Map<string, string>();
   for (const a of assets) {
     if (COVER_KINDS.has(a.kind) && !cover.has(a.job_id)) cover.set(a.job_id, a.url);
@@ -63,6 +73,8 @@ export function mapTracker(
     if (a && j.sent_at && new Date(j.sent_at).getTime() > new Date(a.created_at).getTime()) status = 'sent';
     const prof = a ? profileById.get(a.client_user_id) : undefined;
     const sp = scheduledByKey.get(`${slugById.get(j.client_id)}:${j.job_id_motor}`);
+    const lm = lastMsg.get(j.id);
+    const awaiting = !!lm && lm.author_role === 'client';
     return {
       id: j.id, type: j.type, title: j.title,
       coverUrl: cover.get(j.id) ?? null,
@@ -71,6 +83,9 @@ export function mapTracker(
       lastDecisionAt: a ? a.created_at : null,
       lastDecisionBy: a ? (prof?.full_name || prof?.email || null) : null,
       clientVisible: j.client_visible, sentAt: j.sent_at, productionStage: j.production_stage,
+      awaitingReply: awaiting,
+      pendingClientMessage: awaiting ? lm!.body : null,
+      pendingClientMessageAt: awaiting ? lm!.created_at : null,
       rendered: j.rendered, jobIdMotor: j.job_id_motor,
       publishStatus: sp ? (sp.status as PublishStatus) : null,
       publishErrorMessage: sp ? sp.error_message : null,

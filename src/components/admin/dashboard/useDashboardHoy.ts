@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getLaunchesOverview, subscribeLaunches, type LaunchesOverview } from '@/lib/launchesService';
+import { attentionPieces } from '@/lib/contentTrackerView';
 import { getTrackerOverview, subscribeTracker, type TrackerOverview } from '@/lib/contentTrackerService';
 import type { LaunchPiece } from '@/lib/launchesTypes';
 import { computeCronHealth, type CronHealth } from '@/lib/launchesView';
@@ -14,6 +15,7 @@ export interface DashboardHoy {
   batch: LaunchPiece[];
   cron: CronHealth;
   warnings: string[];
+  attention: ReturnType<typeof attentionPieces>;
   now: Date;
 }
 
@@ -53,5 +55,5 @@ export function useDashboardHoy(): DashboardHoy {
   if (failed.launches) warnings.push('No se pudieron leer las publicaciones');
   if (failed.tracker) warnings.push('No se pudieron leer las campañas');
 
-  return { loading, clients, next: nextAgencyPublication(clients), batch: nextAgencyBatch(launches?.pieces ?? []), cron, warnings, now };
+  return { loading, attention: attentionPieces(tracker?.clients ?? []), clients, next: nextAgencyPublication(clients), batch: nextAgencyBatch(launches?.pieces ?? []), cron, warnings, now };
 }

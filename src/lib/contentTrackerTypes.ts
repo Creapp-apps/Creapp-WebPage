@@ -12,6 +12,11 @@ export interface TrackerPiece {
   lastDecisionAt: string | null;
   lastDecisionBy: string | null;
   clientVisible: boolean;
+  /** El último mensaje del hilo es del cliente y el equipo todavía no respondió. */
+  awaitingReply?: boolean;
+  /** Texto y fecha del último mensaje del cliente sin responder (para el acceso rápido). */
+  pendingClientMessage?: string | null;
+  pendingClientMessageAt?: string | null;
   sentAt: string | null;
   productionStage: string | null;
   rendered: boolean;
