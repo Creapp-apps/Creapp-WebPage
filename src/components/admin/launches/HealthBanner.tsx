@@ -25,7 +25,13 @@ export const HealthBanner: React.FC<Props> = ({ overview, readOnly, onChanged })
   const [logsBusy, setLogsBusy] = useState(false);
 
   const ok = health.state === 'ok';
-  const deploy = overview.deployEvents[0];
+  // Solo deploys de producción: los previews de otras ramas no tienen las env secretas
+  // (CRON_SECRET, etc.) y devuelven 500 en el cron, lo que daba falsas alarmas.
+  const isProd = (e: { raw: unknown }) => {
+    const payload = (e.raw as { payload?: { target?: unknown } } | null)?.payload;
+    return payload?.target === 'production';
+  };
+  const deploy = overview.deployEvents.find(isProd) ?? overview.deployEvents[0];
   const deploymentId = deploy?.deployment_id ?? overview.cronRuns[0]?.deployment_id ?? null;
   const infraErrors = overview.logEvents.filter((l) => l.level === 'error' || l.level === 'fatal').slice(0, 3);
 
