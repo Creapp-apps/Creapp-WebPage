@@ -75,7 +75,7 @@ const WaitToast: React.FC<{
   );
 };
 
-const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client']; onClose: () => void }> = ({ piece, brand, onClose }) => {
+export const PieceDetail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client']; onClose: () => void; notice?: string; nav?: React.ReactNode }> = ({ piece, brand, onClose, notice, nav }) => {
   const isCarousel = piece.type === 'carousel';
   const [idx, setIdx] = useState(0);
   const [pre, setPre] = useState<Blobbed | null>(null);
@@ -275,6 +275,8 @@ const Detail: React.FC<{ piece: CalendarPiece; brand?: PortalCampaign['client'];
         ) : (
           slides[0] && <PortalVideo src={slides[0]} poster={piece.coverUrl} />
         )}
+        {nav}
+        {notice && <p className="mp-notice">{notice}</p>}
         {piece.caption && <p className="mp-caption">{piece.caption}</p>}
         {msg && !menu && <p className="mp-msg">{msg}</p>}
         <div className="mp-actions">
@@ -366,7 +368,7 @@ export const MisPiezas: React.FC<{ campaignId: string | null; brand?: PortalCamp
           </button>
         ))}
       </div>
-      {sel && <Detail key={sel.id} piece={sel} brand={brand} onClose={close} />}
+      {sel && <PieceDetail key={sel.id} piece={sel} brand={brand} onClose={close} />}
     </>
   );
 };

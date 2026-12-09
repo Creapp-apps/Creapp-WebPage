@@ -205,7 +205,7 @@ const PortalView: React.FC = () => {
             />
           )}
 
-          {section === 'calendario' && <CampaignCalendar campaignId={live ? null : campaign.id} />}
+          {section === 'calendario' && <CampaignCalendar campaignId={live ? null : campaign.id} brand={campaign.client} />}
 
           {section === 'piezas' && <MisPiezas campaignId={live ? null : campaign.id} brand={campaign.client} openPieceId={params.get('piece')} onOpened={() => setParams((prev) => { const n = new URLSearchParams(prev); n.delete('piece'); return n; }, { replace: true })} />}
 

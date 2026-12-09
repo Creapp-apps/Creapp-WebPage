@@ -7,7 +7,8 @@ export type PieceAuth = { ok: true } | { ok: false; status: 403 | 404 };
 export function authorizePiece(row: ProxyRow | null, memberSlugs: string[]): PieceAuth {
   if (!row) return { ok: false, status: 404 };
   if (!memberSlugs.includes(row.client_id)) return { ok: false, status: 403 };
-  if (row.status !== 'published') return { ok: false, status: 404 };
+  // Todas las piezas de la campaña son accesibles al cliente (publicadas o no); solo las canceladas no.
+  if (row.status === 'cancelled') return { ok: false, status: 404 };
   return { ok: true };
 }
 

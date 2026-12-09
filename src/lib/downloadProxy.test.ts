@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { authorizePiece, pickMediaUrl, safeFilename } from './downloadProxy';
 
-test('authorizePiece: inexistente 404, ajeno 403, no-publicada 404, propia-publicada ok', () => {
+test('authorizePiece: inexistente 404, ajeno 403, cancelada 404, propia (publicada o no) ok', () => {
   const row = (c: string, s: string) => ({ client_id: c, status: s, media_r2_urls: ['u'] });
   assert.deepEqual(authorizePiece(null, ['a']), { ok: false, status: 404 });
   assert.deepEqual(authorizePiece(row('b', 'published'), ['a']), { ok: false, status: 403 });
-  assert.deepEqual(authorizePiece(row('a', 'scheduled'), ['a']), { ok: false, status: 404 });
+  assert.deepEqual(authorizePiece(row('a', 'cancelled'), ['a']), { ok: false, status: 404 });
+  assert.deepEqual(authorizePiece(row('a', 'queued'), ['a']), { ok: true });
   assert.deepEqual(authorizePiece(row('a', 'published'), ['a']), { ok: true });
 });
 

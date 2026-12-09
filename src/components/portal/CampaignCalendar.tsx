@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Check, Clock, Instagram, X, Images, Film } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, Clock } from 'lucide-react';
 import { getMyCalendarPieces, subscribeMyCalendar } from '@/lib/calendarService';
 import { cellState, monthGrid, toLocalDayKey, firstPieceMonth } from '@/lib/calendarMapper';
 import type { CalendarPiece } from '@/lib/calendarTypes';
-import { PortalVideo } from '@/components/portal/PortalVideo';
+import type { PortalCampaign } from '@/lib/portalTypes';
+import { PieceDetail } from '@/components/portal/MisPiezas';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const TYPE_LABEL: Record<string, string> = { reel: 'Reel', carousel: 'Carrusel', story: 'Historia' };
 
 const monthLabel = (year: number, month0: number): string =>
   new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(new Date(year, month0, 1));
+
+const dayLabel = (d: Date): string =>
+  new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/Buenos_Aires' }).format(d);
 
 const timeLabel = (d: Date): string =>
   new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }).format(d);
@@ -18,7 +22,7 @@ type MonthKey = { year: number; month0: number };
 
 /** Calendario de la campaña del cliente: scheduled_posts en vivo, blur por publicado,
  * player embebido. Ver spec §5.4. Acentos = tema del cliente (chrome-only CreAPP). */
-export const CampaignCalendar: React.FC<{ campaignId: string | null }> = ({ campaignId }) => {
+export const CampaignCalendar: React.FC<{ campaignId: string | null; brand?: PortalCampaign['client'] }> = ({ campaignId, brand }) => {
   const [pieces, setPieces] = useState<CalendarPiece[] | undefined>(undefined);
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -175,66 +179,25 @@ export const CampaignCalendar: React.FC<{ campaignId: string | null }> = ({ camp
       {selectedDay && selectedDay[selIdx] && (() => {
         const sel = selectedDay[selIdx];
         const many = selectedDay.length > 1;
-        return (
-          <div className="cal-modal" role="dialog" aria-modal="true" aria-label="Pieza de la campaña" onClick={() => setSelectedDay(null)}>
-            <div className="cal-sheet" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="cal-close" aria-label="Cerrar" onClick={() => setSelectedDay(null)}>
-                <X size={18} />
-              </button>
-              <div className="cal-media"><PieceViewer key={sel.id} piece={sel} /></div>
-              <div className="cal-info">
-                <div className="cal-info-head">
-                  <span className="cal-type">{TYPE_LABEL[sel.type]}</span>
-                  {many && (
-                    <div className="cal-daynav">
-                      <button type="button" aria-label="Pieza anterior" disabled={selIdx === 0} onClick={() => setSelIdx((s) => Math.max(0, s - 1))}>‹</button>
-                      <span>{selIdx + 1} / {selectedDay.length}</span>
-                      <button type="button" aria-label="Pieza siguiente" disabled={selIdx === selectedDay.length - 1} onClick={() => setSelIdx((s) => Math.min(selectedDay.length - 1, s + 1))}>›</button>
-                    </div>
-                  )}
-                </div>
-                {sel.caption && <p className="cal-caption">{sel.caption}</p>}
-                {sel.permalink && (
-                  <a className="cal-iglink" href={sel.permalink} target="_blank" rel="noopener noreferrer">
-                    <Instagram size={15} /> Ver en Instagram
-                  </a>
-                )}
-              </div>
-            </div>
+        const nav = many ? (
+          <div className="cal-daynav mp-daynav">
+            <button type="button" aria-label="Pieza anterior" disabled={selIdx === 0} onClick={() => setSelIdx((s) => Math.max(0, s - 1))}>‹</button>
+            <span>{selIdx + 1} / {selectedDay.length}</span>
+            <button type="button" aria-label="Pieza siguiente" disabled={selIdx === selectedDay.length - 1} onClick={() => setSelIdx((s) => Math.min(selectedDay.length - 1, s + 1))}>›</button>
           </div>
+        ) : null;
+        // Mismo modal de pieza que "Mis Piezas": ver, compartir y descargar cualquier pieza de la campaña.
+        return (
+          <PieceDetail
+            key={sel.id}
+            piece={sel}
+            brand={brand}
+            onClose={() => setSelectedDay(null)}
+            nav={nav}
+            notice={sel.published ? undefined : 'No publicada aún · ' + (sel.date ? `sale el ${dayLabel(sel.date)}` : 'próximamente')}
+          />
         );
       })()}
-    </div>
-  );
-};
-
-/** Visor de la pieza dentro del modal: video (reel/story), carrusel o portada. */
-const PieceViewer: React.FC<{ piece: CalendarPiece }> = ({ piece }) => {
-  const [slide, setSlide] = useState(0);
-  const slides = piece.type === 'carousel' ? piece.mediaUrls : [];
-  if (piece.type !== 'carousel' && piece.mediaUrls[0]) {
-    return <PortalVideo src={piece.mediaUrls[0]} poster={piece.coverUrl} />;
-  }
-  if (slides.length > 0) {
-    return (
-      <div className="vslides">
-        <div className="vslide-frame">
-          <img className="vslide vslide-in" key={slide} src={slides[slide]} alt={`Lámina ${slide + 1}`} />
-        </div>
-        <div className="slidenav">
-          <button type="button" aria-label="Lámina anterior" onClick={() => setSlide((s) => Math.max(0, s - 1))}>‹</button>
-          <span>{slide + 1} / {slides.length}</span>
-          <button type="button" aria-label="Lámina siguiente" onClick={() => setSlide((s) => Math.min(slides.length - 1, s + 1))}>›</button>
-        </div>
-        <span className="vtype"><Images size={14} /> Carrusel</span>
-      </div>
-    );
-  }
-  return (
-    <div className="vslides">
-      {piece.coverUrl
-        ? <img className="vslide" src={piece.coverUrl} alt="" />
-        : <div className="cal-nomedia"><Film size={28} /><span>Pieza en preparación</span></div>}
     </div>
   );
 };
