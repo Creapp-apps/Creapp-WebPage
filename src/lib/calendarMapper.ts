@@ -45,7 +45,10 @@ export function mapScheduledRows(
   for (const r of rows) {
     const job = jobByMotor.get(r.job_id);
     // Scoping por campaña: si se pide una campaña, solo filas cuyo job pertenezca a ella.
-    if (opts.campaignId != null && job?.campaign_id !== opts.campaignId) continue;
+    // Excepción: un post ya PUBLICADO cuyo job el cliente no puede leer (RLS oculta los jobs con
+    // client_visible=false) no tiene campaña conocida; igual es público y del cliente, así que se muestra.
+    const publishedHiddenJob = r.status === 'published' && !job;
+    if (opts.campaignId != null && job?.campaign_id !== opts.campaignId && !publishedHiddenJob) continue;
     out.push({
       id: r.id,
       jobIdMotor: r.job_id,

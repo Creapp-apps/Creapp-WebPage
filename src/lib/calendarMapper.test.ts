@@ -66,3 +66,12 @@ test('monthGrid: 42 celdas, arranca lunes, posiciona el 1', () => {
   assert.equal(g[0], null);          // lunes 30-nov no pertenece
   assert.equal(g[1], '2026-12-01');  // martes
 });
+
+test('mapScheduledRows: un post publicado con job oculto por RLS se muestra igual en la campaña activa', () => {
+  const rows = [
+    { id:'p', client_id:'cli', job_id:'oculto', status:'published', scheduled_at:'2026-12-02T14:00:00Z', cover_r2_url:null, media_r2_urls:['mp4'], caption:null, platform:'instagram_story', permalink:null, published_media_id:'ig', updated_at:'' },
+    { id:'q', client_id:'cli', job_id:'oculto2', status:'queued', scheduled_at:'2026-12-05T14:00:00Z', cover_r2_url:null, media_r2_urls:['mp4'], caption:null, platform:'instagram_story', permalink:null, published_media_id:null, updated_at:'' },
+  ];
+  const out = mapScheduledRows(rows as any, [], { campaignId: 'C1' });
+  assert.deepEqual(out.map((o) => o.id), ['p']); // el no publicado sigue gateado
+});
