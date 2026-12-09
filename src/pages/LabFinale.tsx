@@ -16,11 +16,6 @@ const WORDS = [
     { w: 'Seguridad', c: '#d6215f' },
     { w: 'Contenido', c: '#0891b2' },
 ];
-const STATS = [
-    { n: 8, l: 'servicios' },
-    { n: 3, l: 'frentes' },
-    { n: 3, l: 'productos en producción' },
-];
 
 export const Ecosystem: React.FC = () => {
     const sec = useRef<HTMLElement>(null);
@@ -39,8 +34,8 @@ export const Ecosystem: React.FC = () => {
             onUpdate: (s) => {
                 const p = s.progress;
                 // celular: la pizarra entra ya abierta (su caja asoma por abajo con el scroll); la cortina que sube solo tiene sentido en desktop
-                const open = narrow ? 1 : ease(clamp01(p / 0.16));
-                pin.style.clipPath = narrow ? 'none' : `inset(${(1 - open) * 100}% 0 0 0)`;
+                // la pizarra clara asoma desde abajo con el scroll normal (sin recorte previo): el recorte dejaba ~1 pantalla oscura vacía antes de abrirse
+                pin.style.clipPath = 'none';
                 words.forEach((w, i) => {
                     const a = 0.14 + i * 0.13, k = ease(clamp01((p - a) / 0.2));
                     const drift = (p - 0.3) * (i % 2 ? 1 : -1) * 5;
@@ -64,9 +59,6 @@ export const Ecosystem: React.FC = () => {
         <section id="lab-lab" ref={sec} className="lab-eco">
             <div className="lab-eco-pin">
                 <p className="lab-eco-eyebrow">( Ecosistema )</p>
-                <ul className="lab-eco-stats">
-                    {STATS.map((s) => <li key={s.l}><b className="lab-eco-n" data-to={s.n}>00</b><span>{s.l}</span></li>)}
-                </ul>
                 <h2 className="lab-eco-words" aria-label="Software, inteligencia, seguridad y contenido">
                     {WORDS.map(({ w, c }) => (
                         <span key={w} className="lab-eco-line" style={{ ['--hc' as string]: c } as React.CSSProperties} aria-hidden="true">
@@ -75,10 +67,6 @@ export const Ecosystem: React.FC = () => {
                     ))}
                 </h2>
                 <p className="lab-eco-cap">✦ No somos freelancers. Somos un ecosistema.</p>
-                <div className="lab-eco-people">
-                    <div><i>S</i><span>Seba<small>Fundador</small></span></div>
-                    <div><i>F</i><span>Facu<small>Fundador</small></span></div>
-                </div>
                 <div className="lab-eco-blinds" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <i key={i} />)}</div>
                 <button type="button" className="lab-link lab-eco-cta" onClick={toServices}>Ver servicios <span>→</span></button>
             </div>
@@ -129,7 +117,7 @@ export const Landing: React.FC = () => {
 
                 <div className="lab-land-cta">
                     <a className="lab-link lab-land-link" href="/#contacto">Contanos tu proyecto <span>→</span></a>
-                    <p>Software, IA y seguridad, con equipo propio y productos en producción.</p>
+                    <p>Software, IA y seguridad, con equipo propio y productos en funcionamiento.</p>
                 </div>
 
                 <div className="lab-land-cols">

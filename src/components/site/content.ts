@@ -19,7 +19,7 @@ export const AREAS: Area[] = [
         id: 'area-software',
         short: 'Software',
         title: 'Desarrollo de Software',
-        lead: 'Convertimos un proceso manual en un producto propio. Apps, plataformas y sistemas a medida, construidos para escalar y pensados para tus usuarios — no un Excel estirado hasta que se rompe.',
+        lead: 'Desarrollamos la solución digital que necesitás. Apps, plataformas y sistemas a medida, construidos para escalar y pensados para tu negocio — no un Excel estirado hasta que se rompe.',
         subs: [
             { t: 'Apps nativas iOS / Android', d: 'Producto móvil de calidad, con la experiencia que tus usuarios esperan en cada plataforma.' },
             { t: 'Plataformas web escalables', d: 'React + TypeScript y arquitectura que aguanta el crecimiento, no solo la demo.' },

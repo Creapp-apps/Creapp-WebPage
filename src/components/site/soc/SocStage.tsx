@@ -40,17 +40,17 @@ const NOISE: [string, string][] = [
 ];
 const IP = '185.220.101.47';
 const INC = [
-    { ts: '03:02:11', src: 'auth', msg: 'Contraseña fallida · admin' },
-    { ts: '03:07:48', src: 'auth', msg: 'Acceso desde un país nuevo' },
-    { ts: '03:09:30', src: 'permisos', msg: 'Rol elevado a dueño' },
-    { ts: '03:12:05', src: 'datos', msg: 'Exportación masiva 4,1 GB' },
+    { ts: '03:02:11', src: 'auth', msg: 'Login fallido · admin' },
+    { ts: '03:05:20', src: 'auth', msg: 'Login fallido · soporte' },
+    { ts: '03:08:47', src: 'auth', msg: 'Login fallido · root' },
+    { ts: '03:12:05', src: 'auth', msg: 'Login desde lugar desconocido' },
 ];
 const ACTS = [
-    { who: 'VIGÍA', col: CY, text: 'Detectó el origen sospechoso' },
-    { who: 'ANALISTA', col: VIO, text: 'Correlacionó 4 eventos en 1 incidente' },
-    { who: 'RESPUESTA', col: MAG, text: 'Bloqueó el origen' },
-    { who: 'RESPUESTA', col: MAG, text: 'Suspendió la cuenta comprometida' },
-    { who: 'RESPUESTA', col: MAG, text: 'Dejó el informe listo para tu equipo' },
+    { who: 'VIGÍA', col: CY, text: 'Rastreó el origen de los 4 logins' },
+    { who: 'ANALISTA', col: VIO, text: 'Lo envió a triage' },
+    { who: 'ANALISTA', col: VIO, text: 'Confirmó el intento de infiltración' },
+    { who: 'RESPUESTA', col: MAG, text: 'Bloqueó el origen al instante' },
+    { who: 'RESPUESTA', col: MAG, text: 'Dejó el reporte detallado listo' },
 ];
 
 const rgba = (hex: string, a: number) => {
@@ -227,8 +227,8 @@ function drawScene(c: CanvasRenderingContext2D, W: number, H: number, p: number,
         c.fillStyle = cc; c.fillRect(card.x - 10, card.y - 8, 2, narrow ? 56 : 66);
         c.textAlign = 'left'; c.font = font(10, 700); c.fillStyle = cc;
         c.fillText(resolved > 0.5 ? 'INCIDENTE · CONTENIDO' : 'INCIDENTE · ALTO', card.x, card.y + 4);
-        c.fillStyle = '#fff'; fit(c, 'Cuatro eventos, un solo origen.', card.w, narrow ? 15 : 22, 600);
-        c.fillText('Cuatro eventos, un solo origen.', card.x, card.y + (narrow ? 26 : 34));
+        c.fillStyle = '#fff'; fit(c, 'Cuatro intentos de login, un solo origen.', card.w, narrow ? 15 : 22, 600);
+        c.fillText('Cuatro intentos de login, un solo origen.', card.x, card.y + (narrow ? 26 : 34));
         c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = font(narrow ? 10 : 11);
         c.fillText(`${IP} · 03:12`, card.x, card.y + (narrow ? 42 : 56));
         c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 1;
@@ -264,7 +264,7 @@ function drawScene(c: CanvasRenderingContext2D, W: number, H: number, p: number,
         const sa = sstep(0.86, 0.94, p);
         if (sa > 0) {
             const big = narrow ? 26 : 40, sy0 = hy + (narrow ? 28 : 48);
-            const items: [string, string][] = [['1.284', 'eventos revisados'], ['1', 'incidente contenido']];
+            const items: [string, string][] = [['1.284', 'eventos revisados'], ['1', 'intento mitigado']];
             items.forEach(([v, l], i) => {
                 const yy = sy0 + i * (narrow ? 44 : 78) + (1 - sa) * 12;
                 c.globalAlpha = sa; c.textAlign = 'left';
@@ -278,7 +278,7 @@ function drawScene(c: CanvasRenderingContext2D, W: number, H: number, p: number,
             c.fillStyle = CY; c.beginPath(); c.arc(card.x + 5, gy, 3.6, 0, TAU); c.fill();
             c.strokeStyle = rgba(CY, 0.45 * (1 - pulse)); c.lineWidth = 1.2; c.beginPath(); c.arc(card.x + 5, gy, 6 + pulse * 9, 0, TAU); c.stroke();
             c.fillStyle = CY; c.font = font(narrow ? 11 : 13, 700); c.fillText('EN GUARDIA', card.x + 20, gy + 4);
-            if (!narrow || card.h > 170) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.font = font(narrow ? 10.5 : 12); c.fillText('Tu equipo despierta con todo al día.', card.x, gy + (narrow ? 20 : 28)); }
+            if (!narrow || card.h > 170) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.font = font(narrow ? 10.5 : 12); c.fillText('Quedó en un susto. Todo documentado.', card.x, gy + (narrow ? 20 : 28)); }
             c.globalAlpha = 1;
         }
     }
@@ -288,6 +288,10 @@ function drawScene(c: CanvasRenderingContext2D, W: number, H: number, p: number,
     c.globalAlpha = 0.45 * na; c.fillStyle = '#fff'; c.font = font(10); c.textAlign = narrow ? 'center' : 'left';
     c.fillText('DATOS DE EJEMPLO · ILUSTRATIVO', narrow ? W / 2 : x0, H - 12); c.globalAlpha = 1;
 }
+
+// Alto (px, desde el tope del canvas) que ocupa el titular del escenario: la escena se baja lo necesario para no pisarlo, sea cual sea el
+// largo del texto o el tamaño de la ventana. Lo actualiza el componente midiendo el DOM.
+let clearTop = 0;
 
 function draw(c: CanvasRenderingContext2D, W: number, H: number, p: number, t: number, still: boolean) {
     c.clearRect(0, 0, W, H);
@@ -303,7 +307,7 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, p: number, t: n
     }
     // La escena vive centrada: recuadro al medio, con las esquinas del escenario libres para el texto.
     const Ws = narrow ? W * 0.92 : Math.min(W * 0.76, 1180);
-    const top = narrow ? 206 : Math.max(236, H * 0.27), bottom = H - (narrow ? 128 : 112);
+    const top = narrow ? Math.max(206, clearTop - 13) : Math.max(236, H * 0.27, clearTop - 13), bottom = H - (narrow ? 128 : 112);
     const Hs = Math.max(300, bottom - top);
     c.save(); c.translate((W - Ws) / 2, top);
     drawScene(c, Ws, Hs, p, t, still, narrow);
@@ -332,6 +336,9 @@ export const SocStage: React.FC<{ progress: { current: number; paused?: boolean 
             const target = progress.current;
             shown += (target - shown) * (reduced ? 1 : 0.14);
             if (Math.abs(target - shown) < 0.0005) shown = target;
+            // medir dónde termina el titular (la parte alta de la columna de texto) y reservarle ese espacio
+            const tl = cv.parentElement?.querySelector('.soc-tl');
+            if (tl) { const cr = cv.getBoundingClientRect(); clearTop = Math.max(0, tl.getBoundingClientRect().bottom - cr.top + 14); }
             draw(c, W, H, shown, reduced ? 3 : (now - t0) / 1000, reduced);
             raf = requestAnimationFrame(loop);
         };

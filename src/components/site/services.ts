@@ -41,7 +41,7 @@ export const SERVICES: Service[] = [
     {
         group: 'desarrollo', slug: 'software', title: 'Software', graphicKey: 'software', interactive: false,
         eyebrow: 'Apps, plataformas y sistemas a medida',
-        lead: 'Convertimos un proceso manual en un producto propio. Apps, plataformas y sistemas a medida, construidos para escalar y pensados para tus usuarios — no un Excel estirado hasta que se rompe.',
+        lead: 'Desarrollamos la solución digital que necesitás. Apps, plataformas y sistemas a medida, construidos para escalar y pensados para tu negocio — no un Excel estirado hasta que se rompe.',
         includesTitle: 'Software hecho para durar, no para la demo.',
         deliverablesTitle: 'Te queda un producto propio, no una dependencia.',
         ctaTitle: 'Convirtamos tu proceso en producto.', ctaAccent: 'producto',
@@ -90,12 +90,12 @@ export const SERVICES: Service[] = [
         includesTitle: 'Alguien siempre está mirando.',
         deliverablesTitle: 'Dormís tranquilo, decidís con datos.',
         ctaTitle: 'Pongamos todo bajo radar.', ctaAccent: 'bajo radar',
-        deliverables: ['Guardia continua con agentes autónomos', 'Alertas priorizadas con contexto', 'Contención y registro de cada incidente', 'Resumen de lo ocurrido cada mañana'],
+        deliverables: ['Guardia continua con agentes autónomos', 'Alertas priorizadas con contexto', 'Contención y registro de cada incidente', 'Reporte detallado de cada incidente'],
         includes: [
             { t: 'Vigilancia continua', d: 'Agentes que observan la actividad de tu entorno sin pausa, de día y de noche.' },
-            { t: 'Correlación de eventos', d: 'Unimos señales sueltas que, juntas, cuentan un ataque.' },
-            { t: 'Respuesta ante incidentes', d: 'Contención inmediata de lo que lo requiere, con cada paso registrado.' },
-            { t: 'Resumen al despertar', d: 'Qué pasó, qué se hizo y qué queda por revisar, en un resumen legible.' },
+            { t: 'Correlación de eventos', d: 'Identificamos ataques antes de que sucedan.' },
+            { t: 'Respuesta ante incidentes', d: 'Bloqueamos el origen al instante, antes de que el intento avance.' },
+            { t: 'Reporte detallado', d: 'Qué pasó, qué se hizo y qué queda por revisar, en un reporte claro de punta a punta.' },
         ],
     },
     {

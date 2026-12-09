@@ -55,3 +55,6 @@
     .sw-cta-box--p .stamp { display: none; }
     .sw-cta-box--p .sw-cta-hit { left: 6cqw; width: 88cqw; bottom: 4.5cqh; height: 7.5cqh; right: auto; }
 }
+
+/* rc-hide-stamp: el sello giratorio del bloque se reemplaza por RocketCatch (el cierre vertical de celular conserva el sello) */
+.sw-cta-box:not(.sw-cta-box--p) .v-hire-kinetic .stamp, .sw-cta-box:not(.sw-cta-box--p) .stamp { display: none !important; }

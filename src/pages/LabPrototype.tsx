@@ -28,22 +28,22 @@ const FONTS =
 
 const CHAPTERS = [
     { id: 'lab-hero', label: 'Inicio' },
-    { id: 'lab-manifiesto', label: 'Manifiesto' },
+    { id: 'lab-manifiesto', label: 'Qué hacemos' },
     { id: 'lab-productos', label: 'Productos' },
     { id: 'lab-servicios', label: 'Servicios' },
     { id: 'lab-lab', label: 'El lab' },
 ];
 
 const MANIFESTO =
-    'Un proceso manual cuesta meses de Excel. Con CreAPP lo convertís en un producto propio. Software, IA y seguridad, hechos por un equipo que los opera en producción.';
+    'Un proceso repetitivo de rutina se vuelve tedioso e ineficaz. En CreAPP desarrollamos la solución a la medida que VOS necesitás. Agentes que trabajan para vos, de forma eficaz y segura.';
 
 const SLIDES: { slug: string; n: string; title: string; text: string; G: React.FC }[] = [
-    { slug: 'software', n: '01', title: 'Software a medida', text: 'Apps, plataformas y sistemas pensados para tus usuarios.', G: SoftwareGraphic },
-    { slug: 'ia', n: '03', title: 'IA & Agentes', text: 'Agentes que trabajan dentro de tu operación, no al costado.', G: LabGraphic },
+    { slug: 'software', n: '01', title: 'Software a medida', text: 'Apps, plataformas y sistemas pensados para tu negocio.', G: SoftwareGraphic },
+    { slug: 'ia', n: '03', title: 'IA & Agentes', text: 'Agentes y automatizaciones para cortar con esas tareas repetitivas del día a día en tu negocio.', G: LabGraphic },
     { slug: 'soc', n: '04', title: 'Análisis SOC', text: 'Monitoreo y lectura de señales para anticipar incidentes.', G: SocGraphic },
     { slug: 'auditorias', n: '05', title: 'Auditorías', text: 'Una revisión ordenada de dónde estás parado en seguridad.', G: AuditGraphic },
-    { slug: 'community', n: '06', title: 'Contenido & Community', text: 'Piezas y calendario producidos con nuestro propio motor.', G: MarketingGraphic },
-    { slug: 'publicidad', n: '07', title: 'Publicidad', text: 'Campañas medidas de punta a punta.', G: AdsGraphic },
+    { slug: 'community', n: '06', title: 'Contenido & Community', text: 'Community Management, creación de contenido y manejo de redes.', G: MarketingGraphic },
+    { slug: 'publicidad', n: '07', title: 'Publicidad', text: 'Gestión de Google Ads, configuración de Meta y administración publicitaria.', G: AdsGraphic },
 ];
 const GROUP_HEX = { desarrollo: 0x8b5cf6, seguridad: 0xff2d78, marketing: 0x00f0ff } as const;
 const GROUP_TONE = { desarrollo: 'violet', seguridad: 'magenta', marketing: 'cyan' } as const;
@@ -359,7 +359,7 @@ const LabPrototype: React.FC = () => {
             <section id="lab-hero" className="lab-hero" ref={heroRef}>
                 <h1 className="lab-hero-title">
                     <span className="lab-hero-sr">CreAPP, software, IA y seguridad. </span>
-                    Build to<br />defy convention.
+                    Construimos lo<br />que otros prometen.
                 </h1>
 
                 <header className="lab-hero-top">
@@ -367,14 +367,14 @@ const LabPrototype: React.FC = () => {
                         <img src="/creapp-logo-full.png" alt="CreAPP" />
                     </a>
                     <div className="lab-hero-actions">
-                        <a className="lab-btn lab-btn--light" href="/#contacto">Let&apos;s talk <span>→</span></a>
+                        <a className="lab-btn lab-btn--light" href="/#contacto">Hablemos <span>→</span></a>
                         <button className="lab-btn lab-btn--ghost" onClick={() => setMenuOpen(true)} aria-haspopup="dialog">Menu <span>≡</span></button>
                     </div>
                 </header>
 
                 <div className="lab-hero-stats">
                     <p className="lab-eyebrow">[ Software &amp; Agentic Lab ]</p>
-                    <p className="lab-hero-big">+15 <small>years</small></p>
+                    <p className="lab-hero-big">+6 <small>años<br />dedicándonos<br />a esto</small></p>
                     <p className="lab-hero-meta">Software · IA · Seguridad<br />Productos propios en producción</p>
                 </div>
 
@@ -383,7 +383,6 @@ const LabPrototype: React.FC = () => {
 
             {/* ── 2 · Manifiesto (sobre el universo de piezas) ── */}
             <section id="lab-manifiesto" className="lab-manifesto lab-manifesto--dark">
-                <p className="lab-eyebrow lab-reveal">( Manifiesto )</p>
                 <p className="lab-manifesto-text">
                     {MANIFESTO.split(' ').map((w, i) => <span key={i} className="lab-word">{w} </span>)}
                 </p>
@@ -394,7 +393,7 @@ const LabPrototype: React.FC = () => {
                 <div className="lab-info-rule" aria-hidden="true"><i /></div>
                 <p className="lab-info-tag lab-info-tag--a lab-reveal">Software sin límites.<br />Calidad sin atajos.</p>
                 <div className="lab-info-mission lab-reveal">
-                    <p>Nuestra misión es cerrar la brecha entre un proceso manual y un producto funcionando: software, agentes de IA y seguridad que tu equipo usa todos los días.</p>
+                    <p>Nuestra misión es ofrecer soluciones digitales 100% enfocadas en tu negocio. No importa el rubro, no importa la actividad: nuestras soluciones se adaptan a tus necesidades.</p>
                     <button type="button" className="lab-link" onClick={() => go('lab-lab')}>Conocer el lab <span>→</span></button>
                 </div>
                 <p className="lab-info-tag lab-info-tag--b lab-reveal">Visión completa.<br />Ejecución propia.</p>
@@ -437,7 +436,7 @@ const LabPrototype: React.FC = () => {
                 <div className="lab-pin">
                     <div className="lab-services-head">
                         <p className="lab-eyebrow lab-reveal">[ Servicios &amp; capacidades ]</p>
-                        <h2 className="lab-h2 lab-reveal">Cada servicio, <em>dibujado</em>.</h2>
+                        <h2 className="lab-h2 lab-reveal">No solo hacemos software, <em>también hacemos…</em></h2>
                     </div>
                     <div className="lab-track">
                         {SLIDES.map(({ slug, n, title, text, G }) => {

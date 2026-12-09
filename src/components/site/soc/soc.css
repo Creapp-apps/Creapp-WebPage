@@ -15,7 +15,7 @@
 
 /* esquinas (idénticas a .sw-tl/.sw-tr/.sw-bl/.sw-br) */
 .soc-c { position: absolute; z-index: 4; }
-.soc-tl { left: clamp(20px, 3vw, 40px); top: clamp(88px, 12vh, 130px); }
+.soc-tl { left: clamp(20px, 3vw, 40px); top: clamp(80px, 10.5vh, 118px); }
 .soc-tr { right: clamp(20px, 3vw, 40px); top: clamp(96px, 13vh, 140px); max-width: 30ch; text-align: right; }
 .soc-bl { left: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); }
 .soc-br { right: clamp(20px, 3vw, 40px); bottom: clamp(24px, 3vw, 40px); text-align: right; }
@@ -31,7 +31,7 @@
 .soc-beat, .soc-stack > .soc-p { grid-area: 1 / 1; opacity: 0; transform: translateY(18px); filter: blur(8px); pointer-events: none;
     transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .7s cubic-bezier(.16,1,.3,1); }
 .soc-beat[data-on='true'], .soc-stack > .soc-p[data-on='true'] { opacity: 1; transform: none; filter: none; }
-.soc-h { margin: 12px 0 0; font: 500 clamp(36px, 4.8vw, 84px)/.96 var(--font-display, 'Geist', system-ui, sans-serif); letter-spacing: -.05em; color: #fff; }
+.soc-h { margin: 12px 0 0; max-width: 58vw; text-wrap: balance; font: 500 clamp(28px, 3.1vw, 56px)/.98 var(--font-display, 'Geist', system-ui, sans-serif); letter-spacing: -.05em; color: #fff; }
 .soc-p { margin: 0; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.5; color: rgba(255,255,255,.78); }
 .soc-p-on { opacity: 1; }
 

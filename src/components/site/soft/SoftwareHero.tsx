@@ -15,6 +15,7 @@ import { useSiteChrome } from '../SiteShell';
 import type { Service } from '../services';
 import { Scene, SCENE_INPUT, TYPE_SECONDS } from '../CliDeploy';
 import { CtaScene, CTA_INPUT } from './CtaScene';
+import RocketCatch from './RocketCatch';
 import './software.css';
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -29,7 +30,10 @@ const INPUT = { ...SCENE_INPUT, paintBackground: false };
 // Celular (touch, sin reduced-motion): sin ancla de scroll. El hero (terminal → producto → textos) corre solo por tiempo y, cuando
 // termina, el scroll de una sección sticky maneja la persiana + cierre (en vertical), igual que en escritorio.
 const touchRunMode = () => isTouch() && !prefersReducedMotion();
-const HERO_SECONDS = 13;
+const HERO_SECONDS = 12;
+// Escritorio: el hero (terminal → producto → textos) corre solo por tiempo, como una película; el scroll solo lo acelera y
+// maneja la persiana + cierre. El primer tramo del pin (HERO_SCROLL) cubre el hero entero para que cualquier gesto lo adelante.
+const HERO_SCROLL = 0.08;
 
 const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
     const { openContact } = useSiteChrome();
@@ -39,6 +43,8 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
     const ctaPlayer = useRef<PlayerRef>(null);
     const ctaLayer = useRef<HTMLDivElement>(null);
     const last = useRef(0);
+    const scrollP = useRef(0); // progreso por scroll (escritorio)
+    const autoP = useRef(0);   // progreso por tiempo (escritorio), 0..HERO_END
     const intro = useRef(0); // 0..1: entrada automática de la terminal al cargar (por tiempo)
     const [beat, setBeat] = useState(0); // cuántas esquinas están encendidas
     const beatRef = useRef(0);
@@ -47,6 +53,7 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
     const bShown = useRef(0);  // 0..1 cámara/producto con suavizado; espera a que termine el tipeo
     const lastFrame = useRef(-1);
     const lastCta = useRef(-1);
+    const ctaF = useRef(24), ctaT = useRef(0); // cuadro suavizado de la escena de cierre y su marca de tiempo
 
     // Pinta el estado actual (intro, tipeo, cámara, persiana, esquinas). Se llama en cada cuadro y en cada scroll.
     const render = useCallback(() => {
@@ -67,6 +74,23 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
         const tx = vw / 2 - S2 * fx + slide, ty = vh / 2 + lerp(0, dy, b) - S2 * fy;
         c.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${S2.toFixed(4)})`;
         c.style.opacity = String(clamp(it * 3));
+        // Encuadre final sin pisar los textos: se mide la escena (terminal + producto) contra el título (arriba) y las listas (abajo)
+        // y se la baja y/o achica lo justo para que quede entre ambos, en cualquier tamaño de ventana.
+        if (b > 0.02 && !narrow) {
+            const tl = st.querySelector('.sw-tl'), bl = st.querySelector('.sw-bl'), br = st.querySelector('.sw-br');
+            const t1 = c.querySelector('.term'), t2 = c.querySelector('.brw .br');
+            if (tl && bl && br && t1 && t2) {
+                const sr = st.getBoundingClientRect(), a1 = t1.getBoundingClientRect(), a2 = t2.getBoundingClientRect();
+                const T = Math.min(a1.top, a2.top) - sr.top, B = Math.max(a1.bottom, a2.bottom) - sr.top, L = Math.min(a1.left, a2.left) - sr.left;
+                const tlr = tl.getBoundingClientRect(), blr = bl.getBoundingClientRect(), brr = br.getBoundingClientRect();
+                const limT = tlr.bottom - sr.top + 22, limB = Math.min(blr.top, brr.top) - sr.top - 16, Hh = B - T;
+                if (Hh > 10 && limB > limT) {
+                    const top0 = Math.max(T, limT), k = Math.min(1, (limB - top0) / Hh);
+                    const kk = lerp(1, k, b), t0 = T + (top0 - T) * b;
+                    c.style.transform = `translate(${(L + kk * (tx - L)).toFixed(1)}px, ${(T + kk * (ty - T) + (t0 - T)).toFixed(1)}px) scale(${(S2 * kk).toFixed(4)})`;
+                }
+            }
+        }
         st.style.setProperty('--hint', String(1 - clamp(typed.current * 25))); // se apaga apenas empieza el tipeo
         // Reloj del tipeo (continuo) y prompt final
         c.style.setProperty('--lseek', `${(-typed.current * (TYPE_SECONDS + 0.05)).toFixed(4)}s`);
@@ -78,6 +102,7 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
         const L = ctaLayer.current;
         if (L) {
             const bp = clamp((pAll - BLINDS_AT) / BLINDS_LEN);
+            L.dataset.open = bp > 0.8 ? '1' : '0';   // la persiana ya abrió: arranca la animación del cohete (RocketCatch)
             const open = pAll > BLINDS_AT - 0.01;
             L.style.visibility = open ? 'visible' : 'hidden';
             L.style.pointerEvents = pAll > 0.95 ? 'auto' : 'none';
@@ -91,7 +116,13 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
                 L.style.clipPath = `polygon(${pts.join(',')})`;
             }
             c.style.visibility = bp >= 1 ? 'hidden' : 'visible'; // ya tapado: no se pinta el hero
-            const cf = Math.round(24 + 90 * sstep(0.7, 0.97, pAll));
+            // La escena de cierre (palabra rotativa, subrayado) se mueve con el scroll, pero suavizada por TIEMPO: el scroll llega a saltos
+            // (rueda/trackpad) y seekTo directo se veía trabado. Se persigue el objetivo cuadro a cuadro y se hace seek solo si cambió el cuadro.
+            const target = 24 + 90 * sstep(0.7, 0.97, pAll), nowT = performance.now(), dtc = Math.min(0.1, (nowT - ctaT.current) / 1000);
+            ctaT.current = nowT;
+            const d = target - ctaF.current;
+            ctaF.current = Math.abs(d) < 0.15 ? target : ctaF.current + d * (1 - Math.exp(-dtc * 9));
+            const cf = Math.round(ctaF.current);
             if (cf !== lastCta.current) { lastCta.current = cf; try { ctaPlayer.current?.seekTo(cf); } catch { /* aún no montó */ } }
         }
         let n = 0;
@@ -105,7 +136,9 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
     const apply = useCallback((pAll: number) => {
         if (prefersReducedMotion()) { last.current = HERO_END; render(); return; }
         if (touchRunMode()) return;      // celular: el hero lo maneja el reloj y el cierre el scroll de la sección sticky (ver abajo)
-        last.current = pAll; render();
+        const s = clamp(pAll);
+        scrollP.current = s < HERO_SCROLL ? (s / HERO_SCROLL) * HERO_END : HERO_END + ((s - HERO_SCROLL) / (1 - HERO_SCROLL)) * (1 - HERO_END);
+        last.current = Math.max(scrollP.current, autoP.current); render();
     }, [render]);
 
     useEffect(() => {
@@ -137,6 +170,11 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
             if (touchMode && !heroDone.current) {
                 if (intro.current >= 1) { if (!tStart) tStart = now; last.current = Math.min(HERO_END, HERO_END * ((now - tStart) / (HERO_SECONDS * 1000))); }
             }
+            if (!touchMode && !reduce && intro.current >= 1) {
+                if (!tStart) tStart = now;
+                autoP.current = Math.min(HERO_END, HERO_END * ((now - tStart) / (HERO_SECONDS * 1000)));
+                last.current = Math.max(scrollP.current, autoP.current);
+            }
             const p = clamp(last.current / HERO_END);
             // intro (1.4 s): la terminal se desliza y escribe el comando
             intro.current = reduce ? 1 : clamp((now - t0 - 250) / 1400);
@@ -160,7 +198,7 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
     const lead = service.lead.split('. ')[0] + '.';
 
     return (
-        <PinScrub length={7.6} onProgress={apply} className={touchRunMode() ? 'sw-touch-wrap' : undefined}>
+        <PinScrub length={2.9} onProgress={apply} className={touchRunMode() ? 'sw-touch-wrap' : undefined}>
             <section ref={stage} className="sw-stage" aria-label="Software a medida">
                 <div className="sw-grid" aria-hidden="true" />
                 <div className="sw-cam" ref={cam}>
@@ -202,6 +240,7 @@ const SoftwareHero: React.FC<{ service: Service }> = ({ service }) => {
 
                 {/* Cierre: se ve a través de la persiana */}
                 <div className="sw-cta-layer" ref={ctaLayer} style={{ visibility: 'hidden' }}>
+                    {!touchRunMode() && <RocketCatch />}
                     <div className={`sw-cta-box${touchRunMode() ? ' sw-cta-box--p' : ''}`}>
                         <Player
                             ref={ctaPlayer}

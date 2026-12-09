@@ -14,6 +14,8 @@ import type { Service } from '../services';
 import { makeCta } from './CtaScene';
 import PromptBox, { type PromptUi } from './PromptBox';
 import WorkflowScene, { STEP_COUNT } from './WorkflowScene';
+import RocketCatch from './RocketCatch';
+import { useSmoothSeek } from './useSmoothSeek';
 import './software.css';
 import './ai.css';
 
@@ -40,7 +42,7 @@ const TTL_S: [number, number] = [0.5, 1.2];          // entra el título
 const NODE0 = 1.1, NODE_STEP = 0.62, NODE_LEN = 0.7; // cada paso
 const READY_S = NODE0 + (STEP_COUNT - 1) * NODE_STEP + NODE_LEN + 0.45;
 
-const CTA = makeCta({ label: 'Diseñamos y ponemos a trabajar', reel: ['agentes', 'modelos', 'automatizaciones'], chip: '<b>7</b> servicios', headline: 'tu IA, en marcha.', role: 'tu operación' });
+const CTA = makeCta({ label: 'Diseñamos y ponemos a trabajar', reel: ['agentes', 'modelos', 'automatizaciones'], chip: '<b>7</b> servicios', headline: 'tu IA, inteligente en serio.', role: 'tu operación' });
 
 // Posiciona el scroll de forma inmediata sincronizando también a Lenis (si no, su "destino" interno queda desfasado).
 function hardScroll(y: number) {
@@ -62,6 +64,8 @@ const AiHero: React.FC<{ service: Service }> = ({ service }) => {
     const ctaPlayer = useRef<PlayerRef>(null);
     const ctaLayer = useRef<HTMLDivElement>(null);
     const last = useRef(0), intro = useRef(0), lastCta = useRef(-1);
+    const seekCta = useSmoothSeek(ctaPlayer);
+    const seekCtaRef = useRef(seekCta); seekCtaRef.current = seekCta;
     const clickAt = useRef<number | null>(null);      // performance.now() del arranque del workflow (clic + PRESS_S)
     const staticMode = useRef(false);
     const uiRef = useRef<PromptUi>({ chars: 0, menu: false, hi: 0, picked: false, pressed: false, sent: false, cue: false });
@@ -128,6 +132,7 @@ const AiHero: React.FC<{ service: Service }> = ({ service }) => {
         const L = ctaLayer.current;
         if (L) {
             const bp = clamp((p - BLINDS_AT) / BLINDS_LEN), open = !staticMode.current && r && p > BLINDS_AT - 0.05;
+            L.dataset.open = bp > 0.8 ? '1' : '0';   // la persiana ya abrió: arranca la animación del cohete (RocketCatch)
             L.style.visibility = open ? 'visible' : 'hidden';
             L.style.pointerEvents = p > 0.985 ? 'auto' : 'none';
             if (open) {
@@ -138,7 +143,7 @@ const AiHero: React.FC<{ service: Service }> = ({ service }) => {
                 }
                 L.style.clipPath = `polygon(${pts.join(',')})`;
                 const cf = Math.round(24 + 90 * sstep(BLINDS_AT - 0.05, BLINDS_AT + 0.09, p));   // la escena de cierre ya viene "armada" cuando la persiana abre
-                if (cf !== lastCta.current) { lastCta.current = cf; try { ctaPlayer.current?.seekTo(cf); } catch { /* aún no montó */ } }
+                if (cf !== lastCta.current) { lastCta.current = cf; seekCtaRef.current(cf); }
             }
         }
         // Mientras el workflow se arma (o se aprieta) corre un loop de cuadros; al terminar se apaga.
@@ -252,6 +257,20 @@ const AiHero: React.FC<{ service: Service }> = ({ service }) => {
         };
     }, [wake]);
 
+    // Película: sin tocar nada, la caja se escribe sola (a los ~1,8 s) y, ya lista, se envía sola tras una pausa para que se lea el mensaje.
+    // Cualquier gesto del usuario sigue adelantando cada paso (ver `wake`). Solo escritorio con movimiento.
+    useEffect(() => {
+        if (prefersReducedMotion() || isTouch()) return;
+        const t0 = performance.now();
+        const id = window.setInterval(() => {
+            if (!visRef.current || staticMode.current || clickAt.current !== null) return;
+            const now = performance.now();
+            if (last.current < HOLD - 0.006) { if (now - t0 > 1800 && !auto.current && !manual.current && intro.current >= 1) play(); return; }
+            if (arriveAt.current !== null && now - arriveAt.current > 3500) play();
+        }, 300);
+        return () => window.clearInterval(id);
+    }, [play]);
+
     // Celular, con el workflow listo: el scroll de la sección anclada (sticky) maneja el desarme + persiana + cierre, igual que en escritorio.
     useEffect(() => {
         if (!touchRunMode()) return;
@@ -331,6 +350,7 @@ const AiHero: React.FC<{ service: Service }> = ({ service }) => {
                 <span className="sw-note">EJEMPLO ILUSTRATIVO</span>
 
                 <div className="sw-cta-layer" ref={ctaLayer} style={{ visibility: 'hidden' }}>
+                    {!touchRunMode() && <RocketCatch />}
                     <div className={`sw-cta-box${touchRunMode() ? ' sw-cta-box--p' : ''}`}>
                         <Player
                             ref={ctaPlayer}

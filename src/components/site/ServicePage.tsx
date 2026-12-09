@@ -16,9 +16,9 @@ const SoftwareHero = React.lazy(() => import('./soft/SoftwareHero'));
 const AiHero = React.lazy(() => import('./soft/AiHero'));
 const PentestHero = React.lazy(() => import('./soft/PentestHero'));
 const SocExperience = React.lazy(() => import('./soc/SocExperience'));
-const AuditExperience = React.lazy(() => import('./audit/AuditExperience'));
-const CommunityExperience = React.lazy(() => import('./community/CommunityExperience'));
-const AdsExperience = React.lazy(() => import('./ads/AdsExperience'));
+const AuditFilm = React.lazy(() => import('./film/AuditFilm'));
+const CommunityFilm = React.lazy(() => import('./film/CommunityFilm'));
+const AdsFilm = React.lazy(() => import('./film/AdsFilm'));
 
 const GRAPHICS: Record<string, React.FC> = {
     software: SoftwareGraphic,
@@ -81,8 +81,10 @@ const ServicePage: React.FC<ServicePageProps> = ({ group, slug }) => {
     // Análisis SOC, Auditorías, Community Management y Publicidad & Campañas: experiencias propias (escena al medio, esquinas y persianas).
     // Cada una devuelve su propio <main id="contenido">.
     const EXPERIENCES: Record<string, React.LazyExoticComponent<React.ComponentType<{ service: typeof service }>>> = {
-        soc: SocExperience, auditorias: AuditExperience, community: CommunityExperience, publicidad: AdsExperience,
+        soc: SocExperience,
     };
+    // Community y Publicidad: hero propio (una película de una escena) + el cuerpo editorial de siempre debajo.
+    const FilmHero = service.slug === 'community' ? CommunityFilm : service.slug === 'publicidad' ? AdsFilm : service.slug === 'auditorias' ? AuditFilm : null;
     const Experience = EXPERIENCES[service.slug];
     if (Experience) {
         return (
@@ -102,12 +104,18 @@ const ServicePage: React.FC<ServicePageProps> = ({ group, slug }) => {
 
     return (
             <main id="contenido">
-                {/* Hero: gráfico + lead + CTA */}
-                <Chapter id="servicio" eyebrow={GROUP_LABELS[service.group]} title={service.title} lead={service.lead}>
-                    {Graphic && <RevealIn x={44} y={0}><Reveal><Graphic /></Reveal></RevealIn>}
-                    {/* Sin CTAs en el hero de ninguna página de servicio: duplicaban la banda de
-                        cierre del final del scroll (decisión del usuario). */}
-                </Chapter>
+                {/* Hero: gráfico + lead + CTA (Community, Publicidad y Auditorías traen su propia película) */}
+                {FilmHero ? (
+                    <React.Suspense fallback={<div style={{ height: '100svh', minHeight: 620, background: 'radial-gradient(90% 80% at 72% 48%, #1d0b2b 0%, #0b0716 52%, #05070f 100%)' }} />}>
+                        <FilmHero service={service} />
+                    </React.Suspense>
+                ) : (
+                    <Chapter id="servicio" eyebrow={GROUP_LABELS[service.group]} title={service.title} lead={service.lead}>
+                        {Graphic && <RevealIn x={44} y={0}><Reveal><Graphic /></Reveal></RevealIn>}
+                        {/* Sin CTAs en el hero de ninguna página de servicio: duplicaban la banda de
+                            cierre del final del scroll (decisión del usuario). */}
+                    </Chapter>
+                )}
 
                 <hr className="cw-rule" />
 

@@ -33,19 +33,19 @@ const mapTime = (tw: number) => {
 };
 
 const BEATS = [
-    { at: 0, n: '01', name: 'GUARDIA', h: 'Tu entorno no duerme.', p: 'Mientras tu equipo descansa, miles de eventos pasan por tus sistemas. Nuestros agentes ya están de guardia.' },
-    { at: 0.2, n: '02', name: 'RUIDO', h: 'Casi todo es ruido.', p: 'La mayoría no importa. Un agente vigía lo mira todo, sin cansarse, y descarta lo que no hace falta.' },
-    { at: 0.38, n: '03', name: 'CORRELACIÓN', h: 'Hasta que una hora no cierra.', p: 'Cuatro eventos sueltos tenían el mismo origen. Un agente analista los une en un solo incidente.' },
-    { at: 0.58, n: '04', name: 'RESPUESTA', h: 'Se actúa sin despertar a nadie.', p: 'Los agentes contienen el incidente paso a paso y dejan todo documentado para tu equipo.' },
-    { at: 0.84, n: '05', name: 'AMANECER', h: 'A la mañana, todo en orden.', p: 'Tu equipo despierta con el incidente resuelto y el detalle a mano. La guardia sigue.' },
+    { at: 0, n: '01', name: 'GUARDIA', h: 'Tus servidores no duermen.', p: 'Mientras los programadores duermen, pasan mil cosas en tu sistema. Los que quedan de guardia son nuestros agentes.' },
+    { at: 0.2, n: '02', name: 'RUIDO', h: 'Venía todo bien y tranquilo, hasta que…', p: 'Mientras está todo bien, no hay de qué preocuparse. El tema es estar atento a cuando no todo vaya tan bien.' },
+    { at: 0.38, n: '03', name: 'CORRELACIÓN', h: 'Una IP rara, un proceso desconocido… algo sucede.', p: 'Cuatro intentos de login, desde un lugar desconocido para la empresa. Nuestros agentes lo rastrean y lo envían a triage para detectar el intento de infiltración.' },
+    { at: 0.58, n: '04', name: 'RESPUESTA', h: 'Nuestro monitoreo lo detecta a tiempo, apenas se ejecuta.', p: 'Nuestros agentes mitigan el ataque detectándolo al instante, para dejar un reporte detallado de lo sucedido.' },
+    { at: 0.84, n: '05', name: 'AMANECER', h: 'Lo que podría haber sido un ataque, termina en un simple susto.', p: 'El intento de infiltración quedó bloqueado y el reporte, listo. La guardia sigue.' },
 ];
 
 // Capítulos a pantalla completa: una idea, tipografía enorme, un motivo animado al medio.
 const CHAPTERS = [
-    { n: '01', k: 'VIGILANCIA CONTINUA', h: <>Alguien siempre <em>está mirando.</em></>, acc: '#00f0ff', gx: '12%', gy: '10%', motif: 'watch' },
-    { n: '02', k: 'CORRELACIÓN DE EVENTOS', h: <>Cuatro señales. <em>Una sola historia.</em></>, acc: '#a78bfa', gx: '88%', gy: '14%', motif: 'merge' },
-    { n: '03', k: 'RESPUESTA ANTE INCIDENTES', h: <>Se contiene <em>antes de que despiertes.</em></>, acc: '#ff2d78', gx: '14%', gy: '92%', motif: 'shield' },
-    { n: '04', k: 'RESUMEN AL DESPERTAR', h: <>Despertás con <em>todo al día.</em></>, acc: '#00f0ff', gx: '50%', gy: '104%', motif: 'sun' },
+    { n: '01', k: 'VIGILANCIA CONTINUA', h: <>Monitoreo <em>agéntico 24/7</em></>, acc: '#00f0ff', gx: '12%', gy: '10%', motif: 'watch' },
+    { n: '02', k: 'CORRELACIÓN DE EVENTOS', h: <>Seguridad garantizada <em>para tu negocio</em></>, acc: '#a78bfa', gx: '88%', gy: '14%', motif: 'merge' },
+    { n: '03', k: 'RESPUESTA ANTE INCIDENTES', h: <>Lo mitigamos <em>antes de que te des cuenta.</em></>, acc: '#ff2d78', gx: '14%', gy: '92%', motif: 'shield' },
+    { n: '04', k: 'REPORTE DETALLADO', h: <>Todo queda <em>documentado.</em></>, acc: '#00f0ff', gx: '50%', gy: '104%', motif: 'sun' },
 ];
 
 // Persianas (inicio, fin) en progreso de scroll del pin: hero → cap.1 → … → cap.4 → cierre
