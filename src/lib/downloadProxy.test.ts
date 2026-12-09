@@ -11,6 +11,13 @@ test('authorizePiece: inexistente 404, ajeno 403, cancelada 404, propia (publica
   assert.deepEqual(authorizePiece(row('a', 'published'), ['a']), { ok: true });
 });
 
+test('authorizePiece: programada liberada ok; programada con job oculto 404; publicada siempre ok', () => {
+  const row = (s: string) => ({ client_id: 'a', status: s, media_r2_urls: ['u'] });
+  assert.deepEqual(authorizePiece(row('queued'), ['a'], { jobHidden: false }), { ok: true });
+  assert.deepEqual(authorizePiece(row('queued'), ['a'], { jobHidden: true }), { ok: false, status: 404 });
+  assert.deepEqual(authorizePiece(row('published'), ['a'], { jobHidden: true }), { ok: true });
+});
+
 test('authorizePiece: ownership 403 se evalua antes que published 404', () => {
   assert.deepEqual(authorizePiece({ client_id: 'b', status: 'draft', media_r2_urls: null }, ['a']), { ok: false, status: 403 });
 });

@@ -25,20 +25,26 @@ export default async function handler(req: any, res: any) {
   // share_r2_urls: copia liviana para compartir. Si la migración aún no se aplicó, se reintenta sin esa columna.
   let { data: row, error } = await sb
     .from('scheduled_posts')
-    .select('client_id,status,media_r2_urls,share_r2_urls,platform,scheduled_at')
+    .select('client_id,job_id,status,media_r2_urls,share_r2_urls,platform,scheduled_at')
     .eq('id', post)
     .maybeSingle();
   if (error && /share_r2_urls/.test(error.message || '')) {
     ({ data: row, error } = await sb
       .from('scheduled_posts')
-      .select('client_id,status,media_r2_urls,platform,scheduled_at')
+      .select('client_id,job_id,status,media_r2_urls,platform,scheduled_at')
       .eq('id', post)
       .maybeSingle());
   }
 
   if (error) return res.status(500).json({ error: 'Error de servidor' });
 
-  const auth = authorizePiece(row as any, member.clients.map((c: any) => c.slug));
+  // Una programada solo es accesible si el equipo ya la liberó al cliente (ningún job con client_visible=false).
+  let jobHidden = false;
+  if (row && (row as any).status !== 'published') {
+    const { data: jobs } = await sb.from('content_jobs').select('client_visible').eq('job_id_motor', String((row as any).job_id ?? ''));
+    jobHidden = (jobs ?? []).some((j: any) => j.client_visible === false);
+  }
+  const auth = authorizePiece(row as any, member.clients.map((c: any) => c.slug), { jobHidden });
   if (!auth.ok) {
     return res.status(auth.status).json({ error: auth.status === 403 ? 'Forbidden' : 'No disponible' });
   }

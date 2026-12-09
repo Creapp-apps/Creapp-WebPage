@@ -4,11 +4,15 @@ export type ProxyRow = { client_id: string; status: string; media_r2_urls: strin
 
 export type PieceAuth = { ok: true } | { ok: false; status: 403 | 404 };
 
-export function authorizePiece(row: ProxyRow | null, memberSlugs: string[]): PieceAuth {
+/**
+ * El cliente accede a lo publicado y a lo programado que el equipo ya liberó (job client_visible).
+ * `jobHidden`: existe un job de la pieza con client_visible=false (todavía no se lo mostramos).
+ */
+export function authorizePiece(row: ProxyRow | null, memberSlugs: string[], opts: { jobHidden?: boolean } = {}): PieceAuth {
   if (!row) return { ok: false, status: 404 };
   if (!memberSlugs.includes(row.client_id)) return { ok: false, status: 403 };
-  // Todas las piezas de la campaña son accesibles al cliente (publicadas o no); solo las canceladas no.
   if (row.status === 'cancelled') return { ok: false, status: 404 };
+  if (row.status !== 'published' && opts.jobHidden) return { ok: false, status: 404 };
   return { ok: true };
 }
 

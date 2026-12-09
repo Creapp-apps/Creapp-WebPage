@@ -24,34 +24,6 @@ export async function getMyCalendarPieces(campaignId: string | null): Promise<Ca
   const rows = (sp.data ?? []) as SchedRowSafe[];
   if (rows.length === 0) return [];
 
-  // Campaña + portada de cada pieza del cliente, incluso las aún no liberadas a revisión (RPC definer).
-  const rpc = await sb.rpc('member_job_campaigns');
-  let calJobs: CalJobRow[];
-  if (!rpc.error) {
-    calJobs = ((rpc.data ?? []) as { job_id_motor: string; campaign_id: string; type: string | null; cover_url: string | null }[])
-      .map((j) => ({ job_id_motor: j.job_id_motor, campaign_id: j.campaign_id, type: j.type, coverUrl: j.cover_url }));
-  } else {
-    // Fallback (RPC sin aplicar todavía): lectura directa, limitada por RLS a los jobs visibles.
-    console.warn('[calendar] member_job_campaigns no disponible, uso content_jobs:', rpc.error.message);
-    calJobs = await legacyJobs(rows);
-  }
-
-  return mapScheduledRows(rows, calJobs, { campaignId });
-}
-
-/** Realtime sobre scheduled_posts del cliente. Devuelve cleanup. */
-export function subscribeMyCalendar(onChange: () => void): () => void {
-  const sb = getSupabase();
-  const channel = sb
-    .channel('portal-calendar')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'scheduled_posts' }, () => onChange())
-    .subscribe();
-  return () => { void sb.removeChannel(channel); };
-}
-
-/** Camino anterior: jobs visibles al miembro + covers de content_assets. */
-async function legacyJobs(rows: SchedRowSafe[]): Promise<CalJobRow[]> {
-  const sb = getSupabase();
   // scheduled_posts.job_id = content_jobs.job_id_motor; content_assets.job_id = content_jobs.id (uuid).
   const motorIds = [...new Set(rows.map((r) => r.job_id).filter(Boolean))];
   const jr = motorIds.length
@@ -67,6 +39,7 @@ async function legacyJobs(rows: SchedRowSafe[]): Promise<CalJobRow[]> {
   if (ar.error) throw ar.error;
   const assets = (ar.data ?? []) as AssetRow[];
 
+  // Cover de fallback por job: primer cover_9_16, si no, primer slide.
   const coverByJobUuid = new Map<string, string>();
   for (const a of assets) {
     if (a.kind === 'cover_9_16' && !coverByJobUuid.has(a.job_id)) coverByJobUuid.set(a.job_id, a.url);
@@ -74,5 +47,23 @@ async function legacyJobs(rows: SchedRowSafe[]): Promise<CalJobRow[]> {
   for (const a of assets) {
     if (a.kind === 'slide' && !coverByJobUuid.has(a.job_id)) coverByJobUuid.set(a.job_id, a.url);
   }
-  return jobs.map((j) => ({ job_id_motor: j.job_id_motor, campaign_id: j.campaign_id, type: j.type, coverUrl: coverByJobUuid.get(j.id) ?? null }));
+
+  const calJobs: CalJobRow[] = jobs.map((j) => ({
+    job_id_motor: j.job_id_motor,
+    campaign_id: j.campaign_id,
+    type: j.type,
+    coverUrl: coverByJobUuid.get(j.id) ?? null,
+  }));
+
+  return mapScheduledRows(rows, calJobs, { campaignId });
+}
+
+/** Realtime sobre scheduled_posts del cliente. Devuelve cleanup. */
+export function subscribeMyCalendar(onChange: () => void): () => void {
+  const sb = getSupabase();
+  const channel = sb
+    .channel('portal-calendar')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'scheduled_posts' }, () => onChange())
+    .subscribe();
+  return () => { void sb.removeChannel(channel); };
 }
