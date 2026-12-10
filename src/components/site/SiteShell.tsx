@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, Suspense } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, Suspense } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from 'framer-motion';
 import { SiteNav } from './SiteNav';
@@ -7,6 +7,7 @@ import { useSiteTheme } from './theme';
 import { useSmoothScroll } from '../systems/SmoothScroll';
 import { pageTransitionVariants, refreshScrollTriggers } from './motion';
 import './site.css';
+import { isSplash, onSplash } from '../../lib/splashGate';
 
 // Contexto para que el contenido de cada página dispare el modal de contacto
 // sin renderizar su propio chrome (nav/footer/modal viven acá, en el shell).
@@ -32,6 +33,10 @@ const SiteShell: React.FC = () => {
     const reduce = useReducedMotion();
     const variants = pageTransitionVariants(!!reduce);
     const { lenis } = useSmoothScroll();
+    // Entrando directo a una página de servicio, la splash de bienvenida la tapa: la página queda en su pose
+    // inicial y recién entra (fade + slide) cuando la splash se desvanece, en vez de aparecer ya montada.
+    const [splashDone, setSplashDone] = useState(() => isSplash('done'));
+    useEffect(() => onSplash('done', () => setSplashDone(true)), []);
 
     // Al terminar la salida de la página anterior: scroll arriba + refresco de GSAP
     // (lenis puede ser null → fallback a window). La nueva página entra desde arriba.
@@ -56,7 +61,7 @@ const SiteShell: React.FC = () => {
                         <motion.div
                             key={location.pathname}
                             initial={variants.initial as TargetAndTransition}
-                            animate={variants.animate as TargetAndTransition}
+                            animate={(splashDone ? variants.animate : variants.initial) as TargetAndTransition}
                             exit={variants.exit as TargetAndTransition}
                             onAnimationComplete={() => refreshScrollTriggers()}
                         >

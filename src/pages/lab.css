@@ -83,6 +83,8 @@
 .lab-hero-rocket { position: absolute; inset: -40px; z-index: 1; will-change: transform; }
 /* titular limpio: sólido, margen superior izquierdo, debajo del logo, sin superponerse al cohete */
 .lab-hero-title { position: absolute; z-index: 4; left: clamp(20px, 3vw, 40px); top: clamp(96px, 13vh, 140px); text-align: left; font: 500 clamp(44px, 6.4vw, 118px)/0.92 var(--sans); letter-spacing: -0.06em; color: #d4d4d8; pointer-events: none; user-select: none; }
+.lab-hero-line { display: block; overflow: hidden; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.lab-hero-line > span { display: inline-block; will-change: transform; }
 .lab-hero-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lab-hero-top { position: absolute; z-index: 5; inset: clamp(20px, 3vw, 40px) clamp(20px, 3vw, 40px) auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .lab-hero-logo img { height: 30px; display: block; }

@@ -4,10 +4,11 @@
 // Stōkt (eyebrows mono entre corchetes, capítulos que alternan fondo, pila de tarjetas de producto).
 // Sin datos inventados: cifras salen del registro de servicios; productos = los reales de CreAPP.
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ContactModal } from '../components/ui/ContactModal';
 import { gsap, ScrollTrigger, prefersReducedMotion } from '../components/site/motion/runtime';
+import { onSplash } from '../lib/splashGate';
 import '../components/site/site.css';
 import './lab.css';
 import { SERVICES } from '../components/site/services';
@@ -208,6 +209,38 @@ const LabPrototype: React.FC = () => {
         return () => ctx.revert();
     }, []);
 
+    // Entrada del hero: espera a que la splash de bienvenida se desvanezca (gate 'done') y recién ahí
+    // coreografía glow → título (líneas con máscara) → barra superior → stats → hint. Mientras tanto queda
+    // oculto (se setea antes del primer paint, así nunca se ve "ya spawneado"). Si la splash ya se vio en la
+    // sesión, el gate está abierto y la entrada corre al montar. reduced-motion → todo visible.
+    useLayoutEffect(() => {
+        const scope = root.current;
+        if (!scope || prefersReducedMotion()) return;
+        let unsub = () => {};
+        const ctx = gsap.context(() => {
+            const q = (s: string) => gsap.utils.toArray<HTMLElement>(s);
+            const glow = q('.lab-hero-glow');
+            const lines = q('.lab-hero-line > span');
+            const top = q('.lab-hero-top > *');
+            const stats = q('.lab-hero-stats > *');
+            const hint = q('.lab-hero-hint');
+            // OJO: el glow ES el fondo oscuro del hero (debajo está el crema de .lab-stage): nunca bajarle la opacidad.
+            gsap.set(glow, { scale: 1.12 });
+            gsap.set(lines, { yPercent: 115 });
+            gsap.set(top, { autoAlpha: 0, y: -18 });
+            gsap.set(stats, { autoAlpha: 0, y: 26 });
+            gsap.set(hint, { autoAlpha: 0, y: 10 });
+            const tl = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
+            tl.to(glow, { scale: 1, duration: 1.8, ease: 'power2.out' }, 0)
+                .to(lines, { yPercent: 0, duration: 1.25, stagger: 0.13 }, 0.2)
+                .to(top, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.09 }, 0.45)
+                .to(stats, { autoAlpha: 1, y: 0, duration: 1.05, stagger: 0.1 }, 0.6)
+                .to(hint, { autoAlpha: 1, y: 0, duration: 0.9 }, 1.0);
+            unsub = onSplash('done', () => tl.play());
+        }, scope);
+        return () => { unsub(); ctx.revert(); };
+    }, []);
+
     // Cohete sigue al mouse mientras el hero está a la vista (el canvas queda detrás, por eso se escucha en window).
     useEffect(() => {
         const el = rocketRef.current;
@@ -359,7 +392,8 @@ const LabPrototype: React.FC = () => {
             <section id="lab-hero" className="lab-hero" ref={heroRef}>
                 <h1 className="lab-hero-title">
                     <span className="lab-hero-sr">CreAPP, software, IA y seguridad. </span>
-                    Construimos lo<br />que otros prometen.
+                    <span className="lab-hero-line"><span>Construimos lo</span></span>
+                    <span className="lab-hero-line"><span>que otros prometen.</span></span>
                 </h1>
 
                 <header className="lab-hero-top">

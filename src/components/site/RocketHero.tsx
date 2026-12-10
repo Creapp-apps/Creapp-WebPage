@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildRocket, ROCKET_SCALE } from './rocketModel';
+import { onSplash } from '../../lib/splashGate';
 
 export default function RocketHero({ height = '100%', className, fullscreen = false, scrollProgress, takeoffProgress }: { height?: number | string; className?: string; fullscreen?: boolean; scrollProgress?: { current: number }; takeoffProgress?: { current: number } }) {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -22,8 +23,12 @@ export default function RocketHero({ height = '100%', className, fullscreen = fa
         // en el medio de la carga era lo que "trababa" el inicio en celular.
         const idle = () => { const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }; idleId = w.requestIdleCallback ? w.requestIdleCallback(start, { timeout: 1200 }) : window.setTimeout(start, 350); };
         const go = () => { if (!cancelled) idle(); };
-        document.fonts.ready.then(() => { if (cancelled) return; if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); });
-        return () => { cancelled = true; window.removeEventListener('load', go); if (idleId) { (window as unknown as { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback?.(idleId); window.clearTimeout(idleId); } dispose?.(); };
+        // Y además esperamos a que la splash de bienvenida libere la GPU (su despegue 3D terminó): dos escenas WebGL
+        // compitiendo por frames hacían tironear el despegue en celular.
+        const unsplash = onSplash('quiet', () => {
+            document.fonts.ready.then(() => { if (cancelled) return; if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); });
+        });
+        return () => { cancelled = true; unsplash(); window.removeEventListener('load', go); if (idleId) { (window as unknown as { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback?.(idleId); window.clearTimeout(idleId); } dispose?.(); };
     }, []);
     return (
         <div ref={rootRef} className={['rocket-hero', fullscreen && 'rk-full', className].filter(Boolean).join(' ')} style={{ height }}>
@@ -158,7 +163,10 @@ function initRocket(root: HTMLElement, scrollProgress?: { current: number }, tak
     scatter();
 
     // ── Ensamblado ──
-    let assembleStart = performance.now() + 250; // pequeño beat antes de armar
+    // El ensamblado arranca cuando la splash se desvanece (gate 'done'): así el visitante VE llegar las piezas
+    // en vez de encontrarse el cohete ya armado detrás del overlay. Hasta entonces las piezas quedan ocultas.
+    let assembleStart = Number.POSITIVE_INFINITY;
+    cleanups.push(onSplash('done', () => { assembleStart = performance.now() + 250; })); // pequeño beat antes de armar
     const DUR = FULL ? 1500 : 900; // ms por pieza
     const total = () => 250 + (parts.reduce((m, p) => Math.max(m, p.delay), 0) * 1000) + DUR;
 
