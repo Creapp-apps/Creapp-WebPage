@@ -1,5 +1,6 @@
 import type { PublishStatus, TrackerCampaign, TrackerClient, TrackerCounts, TrackerOverview, TrackerPiece, TrackerPieceStatus } from './contentTrackerTypes.ts';
 import { deriveType, toLocalDayKey } from './calendarMapper.ts';
+import { awaitsReview, isCommitted } from './contentTrackerView.ts';
 
 export interface TClientRow { id: string; slug: string; name: string; logo_url: string | null }
 export interface TCampaignRow { id: string; client_id: string; title: string | null; month: string | null; slug: string; status: string }
@@ -42,7 +43,8 @@ export function mapTracker(
   const scheduledBySlug = new Map<string, TScheduledPostRow[]>();
   for (const s of scheduledPosts) {
     const key = `${s.client_id}:${s.job_id}`;
-    if (!scheduledByKey.has(key)) scheduledByKey.set(key, s);
+    // Una fila cancelada no tapa a otra vigente de la misma pieza.
+    if (s.status !== 'cancelled' && !scheduledByKey.has(key)) scheduledByKey.set(key, s);
     const arr = scheduledBySlug.get(s.client_id);
     if (arr) arr.push(s); else scheduledBySlug.set(s.client_id, [s]);
   }
@@ -121,7 +123,7 @@ export function mapTracker(
     return { id: `live:${slug}`, title: null, month, slug, status: 'active', pieces: sorted.map(toLivePiece), live: true };
   };
 
-  const empty = (): TrackerCounts => ({ total: 0, approved: 0, changes: 0, pending: 0, drafts: 0 });
+  const empty = (): TrackerCounts => ({ total: 0, approved: 0, changes: 0, pending: 0, drafts: 0, scheduled: 0 });
   const totals = { clients: clients.length, ...empty() };
 
   const out: TrackerClient[] = clients.map(c => {
@@ -130,15 +132,17 @@ export function mapTracker(
       const pieces = jobs.filter(j => j.campaign_id === k.id).map(toPiece);
       for (const p of pieces) {
         counts.total++;
+        if (isCommitted(p)) counts.scheduled++;
         if (!p.clientVisible) { counts.drafts++; continue; }
         if (p.status === 'approved') counts.approved++;
         else if (p.status === 'changes_requested') counts.changes++;
-        else counts.pending++;
+        else if (awaitsReview(p)) counts.pending++;
       }
       return { id: k.id, title: k.title, month: k.month, slug: k.slug, status: k.status === 'closed' ? 'closed' : 'active', pieces };
     });
     totals.total += counts.total; totals.approved += counts.approved;
     totals.changes += counts.changes; totals.pending += counts.pending; totals.drafts += counts.drafts;
+    totals.scheduled += counts.scheduled;
     // Modo en vivo: piezas programadas (scheduled_posts) que NO pertenecen a ninguna
     // content_job de este cliente (el motor las programa sin pasar por el portal).
     // Antes solo se sintetizaba si el cliente no tenia ninguna campaña; con una campaña

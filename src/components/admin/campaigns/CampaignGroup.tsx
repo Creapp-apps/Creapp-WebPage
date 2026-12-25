@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Inbox } from 'lucide-react';
 import type { TrackerCampaign } from '@/lib/contentTrackerTypes';
-import { campaignProgress, sortPieces, plural, monthLabel, livePublishedCount } from '@/lib/contentTrackerView';
+import { progressLabel, progressRatio, isCommitted, awaitsReview, needsAttention, sortPieces, plural, monthLabel, livePublishedCount } from '@/lib/contentTrackerView';
 import { setCampaignStatus } from '@/lib/contentTrackerService';
 import { notifyCampaignClient } from '@/lib/campaignNotifyService';
 import { getInboxUnread, subscribeInbox } from '@/lib/inboxService';
@@ -16,7 +16,7 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [notifyMsg, setNotifyMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const { approved, total } = campaignProgress(campaign);
+  const barTotal = campaign.pieces.filter((p) => p.clientVisible || isCommitted(p)).length;
 
   // Bandeja de entrada: no leídos del cliente hacia el equipo.
   const [inboxUnread, setInboxUnread] = useState(0);
@@ -35,13 +35,15 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
   const sent = campaign.pieces.filter((p) => p.clientVisible);
   const nApproved = sent.filter((p) => p.status === 'approved').length;
   const nChanges = sent.filter((p) => p.status === 'changes_requested').length;
-  const nPending = sent.filter((p) => p.status === 'sent').length;
+  const nPending = sent.filter(awaitsReview).length;
+  const nScheduled = campaign.pieces.filter(isCommitted).length;
+  const nUnanswered = sent.filter((p) => needsAttention(p) && p.status !== 'changes_requested').length;
 
   const toggleStatus = async () => {
     if (busy) return;
     if (isActive) {
       const unresolved = campaign.pieces.some(
-        (p) => p.clientVisible && (p.status === 'sent' || p.status === 'changes_requested'),
+        (p) => awaitsReview(p) || (p.clientVisible && p.status === 'changes_requested'),
       );
       if (unresolved && !window.confirm('Esta campaña tiene piezas sin resolver. ¿Cerrarla igual?')) return;
     }
@@ -115,12 +117,12 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
               </div>
               <span className="text-[11px] text-zinc-400 font-medium shrink-0">{livePub.published}/{livePub.total} publicadas</span>
             </div>
-          ) : total > 0 ? (
+          ) : barTotal > 0 ? (
             <div className="flex items-center gap-3">
               <div className="h-1 flex-1 rounded-full bg-white/10 overflow-hidden">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(approved / total) * 100}%` }} />
+                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${progressRatio(campaign) * 100}%` }} />
               </div>
-              <span className="text-[11px] text-zinc-400 font-medium shrink-0">{approved}/{total} aprobadas</span>
+              <span className="text-[11px] text-zinc-400 font-medium shrink-0">{progressLabel(campaign)}</span>
             </div>
           ) : (
             <p className="text-[11px] text-zinc-500">Sin piezas enviadas</p>
@@ -130,6 +132,8 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
             <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
               {nApproved > 0 && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{plural(nApproved, 'aprobada', 'aprobadas')}</span>}
               {nChanges > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/25">{plural(nChanges, 'pidió cambios', 'pidieron cambios')}</span>}
+              {nUnanswered > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/25">{plural(nUnanswered, 'mensaje sin responder', 'mensajes sin responder')}</span>}
+              {nScheduled > 0 && <span className="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/20">{plural(nScheduled, 'programada o publicada', 'programadas o publicadas')}</span>}
               {nPending > 0 && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">{nPending} sin revisar</span>}
               {drafts > 0 && <span className="px-2 py-0.5 rounded-full bg-zinc-500/10 text-zinc-400 border border-zinc-500/20">{plural(drafts, 'en borrador', 'en borrador')}</span>}
             </div>

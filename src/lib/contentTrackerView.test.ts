@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plural, summaryText, relativeTime, sortClientsByUrgency, sortPieces, campaignProgress, needsAttention, sortCampaignsByAttention, formatCountdown, pickActiveCampaign } from './contentTrackerView.ts';
+import { plural, summaryText, progressLabel, progressRatio, relativeTime, sortClientsByUrgency, sortPieces, campaignProgress, needsAttention, sortCampaignsByAttention, formatCountdown, pickActiveCampaign } from './contentTrackerView.ts';
 
 test('formatCountdown: segundos, minutos, horas, días; <=0 publicando', () => {
   assert.equal(formatCountdown(0), 'ahora');
@@ -85,4 +85,12 @@ test('pickActiveCampaign: la de mes mayor', () => {
 test('pickActiveCampaign: solo cerradas o vacío → null', () => {
   assert.equal(pickActiveCampaign(cli([camp({})])), null);
   assert.equal(pickActiveCampaign(cli([])), null);
+});
+
+test('progressLabel: sin nada programado muestra aprobadas; con programadas las separa', () => {
+  const p = (status: string, publishStatus: string | null, clientVisible = true) => ({ status, publishStatus, clientVisible }) as any;
+  assert.equal(progressLabel({ pieces: [p('approved', null), p('sent', null)] } as any), '1/2 aprobadas');
+  assert.equal(progressLabel({ pieces: [p('approved', 'queued'), p('sent', 'queued', false), p('sent', 'published', false)] } as any),
+    '1 publicada · 2 programadas · 1 aprobada por el cliente');
+  assert.deepEqual(progressRatio({ pieces: [p('sent', 'queued', false), p('sent', null)] } as any), 0.5);
 });

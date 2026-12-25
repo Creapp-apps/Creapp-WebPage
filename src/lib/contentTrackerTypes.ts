@@ -45,7 +45,7 @@ export interface TrackerCampaign {
   live?: boolean;
 }
 
-export interface TrackerCounts { total: number; approved: number; changes: number; pending: number; drafts: number }
+export interface TrackerCounts { total: number; approved: number; changes: number; pending: number; drafts: number; scheduled: number }
 
 export interface TrackerClient {
   id: string;

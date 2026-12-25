@@ -75,7 +75,7 @@ test('todo ok → verde con progreso y campaña', () => {
   const [h] = run([piece()], [client()]);
   assert.equal(h.semaforo, 'green');
   assert.equal(h.campaignTitle, 'Diciembre');
-  assert.deepEqual(h.progress, { approved: 2, total: 2 });
+  assert.equal(h.progress, '2/2 aprobadas');
 });
 
 test('sin campaña activa ni piezas no terminales → gris', () => {

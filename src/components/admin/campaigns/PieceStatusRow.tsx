@@ -4,7 +4,7 @@ import { sendPiece, unpublishPiece } from '@/lib/contentTrackerService';
 import { motorStudio } from '@/lib/motorStudio';
 import type { PublishStatus, TrackerPiece } from '@/lib/contentTrackerTypes';
 import { PieceThread } from './PieceThread';
-import { STATUS_LABEL, relativeTime, pieceTitle, needsAttention } from '@/lib/contentTrackerView';
+import { STATUS_LABEL, relativeTime, pieceTitle, needsAttention, isCommitted } from '@/lib/contentTrackerView';
 import type { LaunchPiece } from '@/lib/launchesTypes';
 import { LaunchPreviewModal } from '@/components/admin/launches/LaunchPreviewModal';
 import { Countdown } from './Countdown';
@@ -155,10 +155,12 @@ export const PieceStatusRow: React.FC<{ piece: TrackerPiece; onChanged: () => vo
                 <AlertTriangle size={11} /> Requiere atención
               </span>
             )}
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cls}`}>
-              <Icon size={11} />
-              {STATUS_LABEL[piece.status]}
-            </span>
+            {!(piece.status === 'sent' && isCommitted(piece)) && (
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${cls}`}>
+                <Icon size={11} />
+                {STATUS_LABEL[piece.status]}
+              </span>
+            )}
           </span>
         </div>
         {decided && piece.lastComment && (

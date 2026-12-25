@@ -66,16 +66,16 @@ test('coverUrl: primera cover/slide, sino null', () => {
 
 test('counts por cliente y totals', () => {
   const r = mapTracker(clients, campaigns, jobs, assets, approvals, profiles);
-  assert.deepEqual(r.clients[0].counts, { total: 3, approved: 1, changes: 1, pending: 1, drafts: 0 });
-  assert.deepEqual(r.clients[1].counts, { total: 0, approved: 0, changes: 0, pending: 0, drafts: 0 });
-  assert.deepEqual(r.totals, { clients: 2, total: 3, approved: 1, changes: 1, pending: 1, drafts: 0 });
+  assert.deepEqual(r.clients[0].counts, { total: 3, approved: 1, changes: 1, pending: 1, drafts: 0, scheduled: 0 });
+  assert.deepEqual(r.clients[1].counts, { total: 0, approved: 0, changes: 0, pending: 0, drafts: 0, scheduled: 0 });
+  assert.deepEqual(r.totals, { clients: 2, total: 3, approved: 1, changes: 1, pending: 1, drafts: 0, scheduled: 0 });
 });
 
 const jb = (id: string, over: any = {}): any => ({ id, campaign_id: 'k1', client_id: 'c1', type: 'reel', title: id, client_visible: true, sent_at: null, production_stage: null, rendered: true, job_id_motor: 'm', ...over });
 
 test('borrador: client_visible=false cuenta en drafts y no en buckets', () => {
   const r = mapTracker(clients, campaigns, [jb('d1', { client_visible: false }), jb('s1')], [], [], []);
-  assert.deepEqual(r.clients[0].counts, { total: 2, approved: 0, changes: 0, pending: 1, drafts: 1 });
+  assert.deepEqual(r.clients[0].counts, { total: 2, approved: 0, changes: 0, pending: 1, drafts: 1, scheduled: 0 });
 });
 
 test('nueva versión: sent_at posterior a la última approval => sent', () => {
@@ -160,7 +160,7 @@ test('modo en vivo: cliente sin content_campaigns + con scheduled_posts => 1 cam
   assert.equal(b.type, 'carousel');
   assert.equal(b.publishStatus, 'queued');
   // Las piezas en vivo NO inflan los counts de review.
-  assert.deepEqual(vacio.counts, { total: 0, approved: 0, changes: 0, pending: 0, drafts: 0 });
+  assert.deepEqual(vacio.counts, { total: 0, approved: 0, changes: 0, pending: 0, drafts: 0, scheduled: 0 });
 });
 
 test('modo en vivo: filas canceladas se excluyen del grupo en vivo', () => {
@@ -219,4 +219,22 @@ test('awaitingReply: último mensaje del cliente sin respuesta del equipo', () =
   assert.equal(j1.pendingClientMessage, 'Revisate la descripción');
   assert.equal(j2.awaitingReply, false);
   assert.equal(pieces.find((p) => p.id === 'j3')!.awaitingReply, false);
+});
+
+test('pieza programada o publicada no cuenta como sin revisar', () => {
+  const sp = (job_id: string, status: string) => ({ client_id: 'cardoso', job_id, status, error_message: null });
+  const mk = (id: string, visible: boolean) => ({ ...jobs[0], id, job_id_motor: id, client_visible: visible });
+  const r = mapTracker(clients, campaigns, [mk('q', true), mk('p', false), mk('e', true), mk('x', true), mk('n', true)], [], [], [], [
+    sp('q', 'queued'), sp('p', 'published'), sp('e', 'error'), sp('x', 'cancelled'),
+  ]);
+  const c = r.clients[0].counts;
+  assert.equal(c.pending, 3); // error, cancelada y sin programar siguen esperando revisión
+  assert.equal(c.scheduled, 2); // cuenta también la programada que el cliente no ve
+  assert.equal(r.totals.scheduled, 2);
+});
+
+test('una fila cancelada no tapa a la programada vigente', () => {
+  const sp = (status: string) => ({ client_id: 'cardoso', job_id: 'm', status, error_message: null });
+  const r = mapTracker(clients, campaigns, [jobs[0]], [], [], [], [sp('cancelled'), sp('queued')]);
+  assert.equal(r.clients[0].campaigns[0].pieces[0].publishStatus, 'queued');
 });

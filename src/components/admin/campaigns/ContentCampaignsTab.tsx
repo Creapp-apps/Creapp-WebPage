@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Megaphone, Loader2, Search, ArrowLeft, CalendarDays, ListChecks, ChevronRight, ExternalLink, Eye } from 'lucide-react';
 import { getTrackerOverview, subscribeTracker } from '@/lib/contentTrackerService';
 import type { TrackerCampaign, TrackerClient, TrackerOverview } from '@/lib/contentTrackerTypes';
-import { pickActiveCampaign, campaignProgress, livePublishedCount, monthLabel, needsAttention, summaryText } from '@/lib/contentTrackerView';
+import { pickActiveCampaign, progressLabel, progressRatio, awaitsReview, livePublishedCount, monthLabel, needsAttention, summaryText } from '@/lib/contentTrackerView';
 import { consumeDashboardFocus } from '@/lib/dashboardFocus';
 import { consumeCampaignFocus } from '@/lib/campaignFocus';
 import { CampaignGroup } from './CampaignGroup';
@@ -118,7 +118,7 @@ export const ContentCampaignsTab: React.FC = () => {
     const open = campaign.live || campaign.status === 'active';
     if (statusFilter === 'active' && !open) return false;
     if (statusFilter === 'closed' && open) return false;
-    if (statusFilter === 'attention' && !campaign.pieces.some((p) => needsAttention(p) || (p.clientVisible && p.status === 'sent'))) return false;
+    if (statusFilter === 'attention' && !campaign.pieces.some((p) => needsAttention(p) || awaitsReview(p))) return false;
     return true;
   });
 
@@ -269,11 +269,11 @@ export const ContentCampaignsTab: React.FC = () => {
         {!loading && filtered.map(({ client, campaign }) => {
           const live = campaign.live === true;
           const open = live || campaign.status === 'active';
-          const { approved, total } = campaignProgress(campaign);
           const lp = livePublishedCount(campaign);
-          const done = live ? lp.published : approved;
-          const all = live ? lp.total : total;
-          const changes = campaign.pieces.filter(needsAttention).length;
+          const ratio = live ? (lp.total ? lp.published / lp.total : 0) : progressRatio(campaign);
+          const attention = campaign.pieces.filter(needsAttention);
+          const changes = attention.filter((p) => p.status === 'changes_requested').length;
+          const unanswered = attention.length - changes;
           return (
             <button
               key={campaign.id}
@@ -295,15 +295,16 @@ export const ContentCampaignsTab: React.FC = () => {
               </div>
               <div className="flex items-center gap-3">
                 <div className="h-1 flex-1 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${all ? (done / all) * 100 : 0}%` }} />
+                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${ratio * 100}%` }} />
                 </div>
-                <span className="text-[11px] text-zinc-400 font-medium shrink-0">{done}/{all} {live ? 'publicadas' : 'aprobadas'}</span>
+                <span className="text-[11px] text-zinc-400 font-medium shrink-0">{live ? `${lp.published}/${lp.total} publicadas` : progressLabel(campaign)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                 <span className={`px-2 py-0.5 rounded-full border ${open ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'}`}>
                   {live ? 'En vivo' : open ? 'Vigente' : 'Cerrada'}
                 </span>
                 {changes > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/25">{changes} {changes === 1 ? 'pidió cambios' : 'pidieron cambios'}</span>}
+                {unanswered > 0 && <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/25">{unanswered} {unanswered === 1 ? 'mensaje sin responder' : 'mensajes sin responder'}</span>}
               </div>
             </button>
           );

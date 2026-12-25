@@ -1,7 +1,7 @@
 import type { LaunchPiece } from './launchesTypes';
 import type { TrackerClient } from './contentTrackerTypes';
 import type { CronState } from './launchesView';
-import { campaignProgress, monthLabel } from './contentTrackerView';
+import { progressLabel, monthLabel } from './contentTrackerView';
 
 export type Semaforo = 'red' | 'yellow' | 'green' | 'gray';
 
@@ -21,7 +21,7 @@ export interface ClientHealth {
   focusTab: 'launches' | 'content_campaigns' | null;
   next: NextPublication | null;
   campaignTitle: string | null;
-  progress: { approved: number; total: number } | null;
+  progress: string | null;
 }
 
 /** Horas por debajo de las cuales una publicación sin portada o caption pasa a amarillo. */
@@ -102,7 +102,7 @@ export function buildClientHealth(input: {
       focusTab: red.length ? 'launches' : yellow.length ? yellowTab : null,
       next: next ? { pieceTitle: titleOf(next), platform: next.platform, scheduledAt: next.scheduledAt as string } : null,
       campaignTitle: campaign ? (campaign.title?.trim() || (campaign.live ? monthLabel(campaign.month) : prettyJobId(campaign.slug))) : null,
-      progress: campaign ? campaignProgress(campaign) : null,
+      progress: (campaign && progressLabel(campaign)) || null,
     });
   }
 

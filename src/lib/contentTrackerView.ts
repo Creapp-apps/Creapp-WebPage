@@ -8,6 +8,18 @@ export const STATUS_LABEL: Record<TrackerPieceStatus, string> = {
 
 const RANK: Record<TrackerPieceStatus, number> = { changes_requested: 0, sent: 1, approved: 2 };
 
+const COMMITTED = new Set(['queued', 'containerizing', 'ready', 'publishing', 'published']);
+
+/** Ya está en la cola o publicada: el equipo la dio por buena, no espera revisión. 'error' no cuenta. */
+export function isCommitted(p: Pick<TrackerPiece, 'publishStatus'>): boolean {
+  return !!p.publishStatus && COMMITTED.has(p.publishStatus);
+}
+
+/** Enviada al cliente, sin decisión y todavía sin programar. */
+export function awaitsReview(p: TrackerPiece): boolean {
+  return p.clientVisible === true && p.status === 'sent' && !isCommitted(p);
+}
+
 export function sortPieces(pieces: TrackerPiece[]): TrackerPiece[] {
   return [...pieces].sort((a, b) => RANK[a.status] - RANK[b.status]);
 }
@@ -59,6 +71,26 @@ export function pieceTitle(p: { title: string | null; type: string }): string {
 export function campaignProgress(campaign: TrackerCampaign): { approved: number; total: number } {
   const sent = campaign.pieces.filter((p) => p.clientVisible);
   return { approved: sent.filter((p) => p.status === 'approved').length, total: sent.length };
+}
+
+/** Texto del progreso: separa lo programado o publicado de lo que el cliente aprobó en el portal. */
+export function progressLabel(campaign: TrackerCampaign): string {
+  const published = campaign.pieces.filter((p) => p.publishStatus === 'published').length;
+  const queued = campaign.pieces.filter(isCommitted).length - published;
+  const { approved, total } = campaignProgress(campaign);
+  if (published + queued === 0) return total ? `${approved}/${total} aprobadas` : '';
+  return [
+    published > 0 && plural(published, 'publicada', 'publicadas'),
+    queued > 0 && plural(queued, 'programada', 'programadas'),
+    approved > 0 && `${plural(approved, 'aprobada', 'aprobadas')} por el cliente`,
+  ].filter(Boolean).join(' · ');
+}
+
+/** Fracción resuelta (0 a 1) para la barra: programadas, publicadas o aprobadas sobre lo que cuenta. */
+export function progressRatio(campaign: TrackerCampaign): number {
+  const counted = campaign.pieces.filter((p) => p.clientVisible || isCommitted(p));
+  const done = counted.filter((p) => isCommitted(p) || p.status === 'approved').length;
+  return counted.length ? done / counted.length : 0;
 }
 
 /**

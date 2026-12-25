@@ -48,7 +48,7 @@ export const ClientHealthChip: React.FC<{ health: ClientHealth; now: Date; onSel
             <div className="text-sm font-semibold text-white truncate">{health.name}</div>
             <div className="text-[11px] text-zinc-400 truncate">
               {health.campaignTitle ? `Campaña ${health.campaignTitle}` : 'Sin campaña activa'}
-              {health.progress && health.progress.total > 0 ? ` · ${health.progress.approved}/${health.progress.total} aprobadas` : ''}
+              {health.progress ? ` · ${health.progress}` : ''}
             </div>
           </div>
         </div>

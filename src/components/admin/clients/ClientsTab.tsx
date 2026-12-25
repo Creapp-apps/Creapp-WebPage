@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { getTrackerOverview, subscribeTracker } from '@/lib/contentTrackerService';
 import type { TrackerClient, TrackerOverview } from '@/lib/contentTrackerTypes';
-import { campaignProgress, livePublishedCount, monthLabel } from '@/lib/contentTrackerView';
+import { progressLabel, livePublishedCount, monthLabel } from '@/lib/contentTrackerView';
 import { getClientHubDetail, getClientVaultProjects, type ClientHubDetail } from '@/lib/clientsHubService';
 import type { Project } from '@/lib/projectsService';
 import { clientConnections, type Tone } from '@/lib/clientConnections';
@@ -207,7 +207,6 @@ const ClientDetail: React.FC<{ client: TrackerClient; onBack: () => void; onNavi
           <ul className="space-y-2">
             {client.campaigns.map((c) => {
               const live = c.live === true;
-              const p = campaignProgress(c);
               const lp = livePublishedCount(c);
               return (
                 <li key={c.id}>
@@ -216,7 +215,7 @@ const ClientDetail: React.FC<{ client: TrackerClient; onBack: () => void; onNavi
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold text-white truncate">{live ? monthLabel(c.month) : (c.title || c.slug)}</span>
                       <span className="block text-[11px] text-zinc-500">
-                        {live ? `${lp.published}/${lp.total} publicadas` : `${p.approved}/${p.total} aprobadas`}
+                        {live ? `${lp.published}/${lp.total} publicadas` : progressLabel(c)}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-2 shrink-0">
