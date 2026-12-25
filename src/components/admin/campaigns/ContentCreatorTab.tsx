@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { sendDecision, sendWorkStart } from '@/lib/workStart';
+import { sendDecision, sendRoundClosed, sendScheduleRequest, sendWorkStart } from '@/lib/workStart';
 import { Settings, X } from 'lucide-react';
 import { PresenceSemaphore } from './PresenceSemaphore';
 import { ConnectMotorPrompt } from './ConnectMotorPrompt';
@@ -164,7 +164,7 @@ function StudioEmbed({ connected, fill = false, preflight }: { connected: boolea
       let studioOrigin = '';
       try { studioOrigin = new URL(STUDIO_URL).origin; } catch { return; }
       if (e.origin !== studioOrigin) return;
-      const d = e.data as { type?: string; woId?: unknown; stage?: unknown; status?: unknown; comment?: unknown; answers?: unknown } | null;
+      const d = e.data as { type?: string; woId?: unknown; stage?: unknown; status?: unknown; comment?: unknown; answers?: unknown; ronda?: unknown; piezas?: unknown; campaignId?: unknown; nombre?: unknown } | null;
       if (!d) return;
       if (d.type === 'creapp:wo-token-request') {
         // El Studio pide el token de aprobación (solo la suite lo tiene; el CLI no).
@@ -176,6 +176,16 @@ function StudioEmbed({ connected, fill = false, preflight }: { connected: boolea
       if (d.type === 'creapp:wo-decided') {
         // Decisión humana registrada: se la avisamos al CLI por la terminal.
         await sendDecision(String(d.woId ?? ''), String(d.stage ?? ''), String(d.status ?? ''), d.comment, {}, d.answers);
+        return;
+      }
+      if (d.type === 'creapp:round-closed') {
+        // Ronda de revisión cerrada: le pedimos al CLI que lea los comentarios y proponga las correcciones.
+        await sendRoundClosed(d.ronda, d.piezas);
+        return;
+      }
+      if (d.type === 'creapp:schedule-request') {
+        // "Programar campaña": el CLI verifica y pide el OK antes de encolar.
+        await sendScheduleRequest(d.campaignId, d.nombre, d.piezas);
         return;
       }
       if (d.type !== 'creapp:work-start') return;

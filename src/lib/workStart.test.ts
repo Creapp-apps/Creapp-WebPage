@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDecisionLine, buildWorkStartLine, isValidWoId, sanitizeComment, sendDecision, sendWorkStart, toBracketedPaste } from './workStart.ts';
+import { buildDecisionLine, buildRoundClosedLine, buildScheduleRequestLine, sendScheduleRequest, buildWorkStartLine, isValidWoId, sendRoundClosed, sanitizeComment, sendDecision, sendWorkStart, toBracketedPaste } from './workStart.ts';
 
 test('isValidWoId rechaza inyección y caracteres raros', () => {
   assert.equal(isValidWoId('wo_20261208_101500_ab12'), true);
@@ -64,4 +64,34 @@ test('sendDecision rechaza etapa/id inválidos y no escribe', async () => {
 test('buildDecisionLine incluye las respuestas a las preguntas', () => {
   const l = buildDecisionLine('wo_abc', 'brief', 'aprobada', '', '¿Quién firma? The Green God | ¿Estilo? Remotion');
   assert.match(l, /Respuestas del usuario: ¿Quién firma\? The Green God \| ¿Estilo\? Remotion\./);
+});
+
+test('buildRoundClosedLine: una línea, lista piezas y saneada', () => {
+  const l = buildRoundClosedLine(2, [{ id: 'a', titulo: 'Reel\nUno\x1b', n: 3 }, { id: 'b', titulo: 'Hist', n: 1 }]);
+  assert.ok(!/[\n\r\x1b]/.test(l));
+  assert.match(l, /ronda 2/);
+  assert.match(l, /«Reel Uno» \(3\)/);
+  assert.match(l, /leer_comentarios/);
+});
+
+test('sendRoundClosed escribe línea + Enter; sin piezas no escribe', async () => {
+  const writes: string[] = [];
+  const deps = { openTerminal: async () => {}, bridge: () => ({ write: (d: string) => { writes.push(d); } }), sleep: async () => {} };
+  assert.equal((await sendRoundClosed(1, [], deps)).ok, false);
+  assert.equal(writes.length, 0);
+  assert.equal((await sendRoundClosed(1, [{ id: 'a', titulo: 'X', n: 1 }], deps)).ok, true);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1], '\r');
+});
+
+test('pedido de programar: una línea, pide OK y valida el id', async () => {
+  const l = buildScheduleRequestLine('camp_enero', 'Cardoso\nEnero', 30);
+  assert.ok(!/[\n\r\x1b]/.test(l));
+  assert.match(l, /pedime el OK/);
+  const writes: string[] = [];
+  const deps = { openTerminal: async () => {}, bridge: () => ({ write: (d: string) => { writes.push(d); } }), sleep: async () => {} };
+  assert.equal((await sendScheduleRequest('x; rm', 'n', 1, deps)).ok, false);
+  assert.equal(writes.length, 0);
+  assert.equal((await sendScheduleRequest('camp_enero', 'n', 1, deps)).ok, true);
+  assert.equal(writes[1], '\r');
 });

@@ -80,6 +80,38 @@ export async function sendDecision(
   return writeLine(buildDecisionLine(woId, stage, status, comment, answers), deps);
 }
 
+export type RoundPiece = { id?: unknown; titulo?: unknown; n?: unknown };
+
+/** Línea para el CLI al cerrar una ronda de revisión: lista las piezas con comentarios (una sola línea). */
+export function buildRoundClosedLine(ronda: unknown, piezas: unknown): string {
+  const r = Number(ronda);
+  const nro = Number.isFinite(r) && r > 0 ? Math.floor(r) : 1;
+  const lista = (Array.isArray(piezas) ? piezas : []).slice(0, 40).map((p: RoundPiece) => {
+    const t = sanitizeComment(p?.titulo || p?.id).slice(0, 80);
+    const n = Number(p?.n);
+    return `«${t}»` + (Number.isFinite(n) && n > 0 ? ` (${Math.floor(n)})` : '');
+  }).filter((x) => x !== '«»');
+  return `He finalizado la ronda ${nro} de corrección y te dejé comentarios y modificaciones, por favor revisalos. Piezas con comentarios: ${lista.join(', ')}.`
+    + ` Leelos con leer_comentarios (abrí las imágenes con Read), proponeme los cambios con las preguntas y decisiones que necesites antes de ejecutar, y recién con mi OK corregí y marcá cada comentario con resolver_comentario.`;
+}
+
+export async function sendRoundClosed(ronda: unknown, piezas: unknown, deps: Deps = {}): Promise<WorkStartResult> {
+  if (!Array.isArray(piezas) || piezas.length === 0) return { ok: false, reason: 'sin piezas con comentarios' };
+  return writeLine(buildRoundClosedLine(ronda, piezas), deps);
+}
+
+/** Línea al pedir "Programar campaña": pide verificación y OK; nunca autoriza a encolar por sí sola. */
+export function buildScheduleRequestLine(campaignId: unknown, nombre: unknown, piezas: unknown): string {
+  const n = Number(piezas);
+  return `Confirmando que la campaña ${String(campaignId)} («${sanitizeComment(nombre).slice(0, 80)}»${Number.isFinite(n) && n > 0 ? `, ${Math.floor(n)} piezas` : ''}) está lista para encolar y programar.`
+    + ` Corré preflight_campana, resumime qué se va a encolar y con qué fechas, y pedime el OK: no programes nada sin mi confirmación.`;
+}
+
+export async function sendScheduleRequest(campaignId: unknown, nombre: unknown, piezas: unknown, deps: Deps = {}): Promise<WorkStartResult> {
+  if (!/^[a-zA-Z0-9_-]{3,120}$/.test(String(campaignId))) return { ok: false, reason: 'campaña inválida' };
+  return writeLine(buildScheduleRequestLine(campaignId, nombre, piezas), deps);
+}
+
 function defaultOpenTerminal(): Promise<void> {
   return new Promise((resolve) => {
     window.dispatchEvent(new CustomEvent('creapp:open-terminal', { detail: { done: () => resolve() } }));
