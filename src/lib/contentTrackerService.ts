@@ -62,6 +62,12 @@ export function subscribeTracker(onChange: () => void): () => void {
   return () => { void sb.removeChannel(channel); };
 }
 
+/** Elimina la campaña y sus piezas (RPC solo admin; rechaza si hay publicaciones pendientes). */
+export async function deleteCampaign(campaignId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_content_campaign', { p_campaign_id: campaignId });
+  if (error) throw new Error(error.message);
+}
+
 /** Publica la pieza al cliente (RLS column-restricted: client_visible, sent_at). */
 export async function sendPiece(jobId: string): Promise<void> {
   const { error } = await getSupabase().from('content_jobs')

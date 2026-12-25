@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Inbox } from 'lucide-react';
+import { ChevronDown, ChevronRight, Inbox, Trash2 } from 'lucide-react';
 import type { TrackerCampaign } from '@/lib/contentTrackerTypes';
 import { progressLabel, progressRatio, isCommitted, awaitsReview, needsAttention, sortPieces, plural, monthLabel, livePublishedCount } from '@/lib/contentTrackerView';
-import { setCampaignStatus } from '@/lib/contentTrackerService';
+import { deleteCampaign, setCampaignStatus } from '@/lib/contentTrackerService';
 import { notifyCampaignClient } from '@/lib/campaignNotifyService';
 import { getInboxUnread, subscribeInbox } from '@/lib/inboxService';
 import { InboxThread } from '@/components/inbox/InboxThread';
@@ -55,6 +55,23 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
     } catch (e) {
       console.error('Error cambiando estado de campaña:', e);
       setErr('No se pudo cambiar el estado de la campaña.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (busy) return;
+    const piezas = plural(campaign.pieces.length, 'pieza', 'piezas');
+    if (!window.confirm(`¿Eliminar la campaña "${campaign.title || campaign.slug}" de ${brandName}?\n\nSe borran ${piezas}, sus aprobaciones y mensajes. No se puede deshacer.`)) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await deleteCampaign(campaign.id);
+      onChanged();
+    } catch (e) {
+      console.error('Error eliminando campaña:', e);
+      setErr(e instanceof Error ? e.message : 'No se pudo eliminar la campaña.');
     } finally {
       setBusy(false);
     }
@@ -153,9 +170,19 @@ export const CampaignGroup: React.FC<{ campaign: TrackerCampaign; brandName: str
               type="button"
               disabled={busy}
               onClick={toggleStatus}
-              className="m-3.5 ml-0 shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold border border-white/10 text-zinc-300 hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="my-3.5 mr-2 shrink-0 px-2 py-0.5 rounded-lg text-[11px] font-semibold border border-white/10 text-zinc-300 hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isActive ? 'Cerrar' : 'Reabrir'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={remove}
+              title="Eliminar campaña"
+              aria-label="Eliminar campaña"
+              className="my-3.5 mr-3.5 shrink-0 p-1 rounded-lg border border-white/10 text-zinc-500 hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Trash2 size={14} />
             </button>
           </>
         )}
