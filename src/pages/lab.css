@@ -68,13 +68,13 @@
 .lab-stage { position: relative; background: var(--cream); }
 .lab-stage.is-covered .lab-universe { visibility: hidden; }
 .lab-spacer { height: 90svh; }
-.lab-blinds { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; }
+.lab-blinds { position: sticky; top: 0; height: 100svh; height: 100lvh; display: flex; flex-direction: column; }
 .lab-blinds i { flex: none; height: calc(12.5% + 1px); margin-bottom: -1px; background: var(--cream); transform: scaleY(0); transform-origin: top; will-change: transform; }
 .lab-blinds { opacity: 0; }
 .lab-pinwrap { position: absolute; inset: 0; }
 .lab-pinwrap--universe { z-index: 1; }
 .lab-pinwrap--blinds { z-index: 4; pointer-events: none; }
-.lab-universe { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.lab-universe { position: sticky; top: 0; height: 100svh; height: 100lvh; overflow: hidden; }
 /* hero y manifiesto flotan sobre el canvas: no capturan el puntero salvo sus controles */
 .lab-hero, .lab-manifesto--dark, .lab-info, .lab-stage .lab-marquee { position: relative; z-index: 2; pointer-events: none; }
 .lab-hero a, .lab-hero button, .lab-info button { pointer-events: auto; }
